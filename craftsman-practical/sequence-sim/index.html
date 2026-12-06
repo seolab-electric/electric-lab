@@ -53,7 +53,7 @@ input[type=range]{width:110px}
 .bhead{display:flex;justify-content:space-between;align-items:center;padding:10px 16px 0;font-size:13px;font-weight:800}
 .bhead span{font-weight:400;color:var(--sub);font-size:12px}
 svg{display:block;width:100%;height:auto}
-@media(max-width:700px){#svg{min-width:900px}}
+@media(max-width:700px){#svg{min-width:900px}#lay{min-width:640px}.controls{position:static}.top2{grid-template-columns:minmax(0,1fr)}.chips{max-width:none;justify-content:flex-start}.wrap{padding:6px 12px 28px}header{padding:14px 12px 4px}}
 .legend{display:flex;gap:16px;font-size:12px;color:var(--sub);padding:10px 16px;border-top:1px solid #eee;flex-wrap:wrap}
 .legend i{display:inline-block;width:22px;height:3px;vertical-align:middle;margin-right:5px;border-radius:2px}
 .note{font-size:12px;color:var(--sub);margin-top:10px;line-height:1.6}
@@ -762,7 +762,7 @@ function drawLayout(sim){
       if(d==='CAP'){o+=`<circle cx="${x}" cy="${y}" r="12" fill="#222"/>`;lt(lx,y,'CAP',15,anc,600,'#666');return;}
       o+=`<g data-dev="${d}" ${isPB(d)?`data-click="pb:${d}"`:d==='SS'?'data-click="ss"':''}>`;
       if(isPB(d))o+=`<circle id="lay_${d}" cx="${x}" cy="${y}" r="18" fill="${d==='PB0'?'#e03131':'#2f9e44'}" stroke="${d==='PB0'?'#8a1c1c':'#1b5e20'}" stroke-width="3"/>`;
-      else if(d==='SS'){o+=`<circle cx="${x}" cy="${y}" r="18" fill="#f1f3f5" stroke="#333" stroke-width="2.5"/><line id="lay_ssk" x1="${x}" y1="${y}" x2="${x}" y2="${y-15}" stroke="#222" stroke-width="5" stroke-linecap="round"/>`;lt(x-13,y-29,'M',12,'middle',800,'#666');lt(x+13,y-29,'A',12,'middle',800,'#666');}
+      else if(d==='SS'){o+=`<circle cx="${x}" cy="${y}" r="22" fill="#f1f3f5" stroke="#333" stroke-width="2.5"/><line id="lay_ssk" x1="${x}" y1="${y}" x2="${x}" y2="${y-18}" stroke="#222" stroke-width="6" stroke-linecap="round"/>`;const ly=cy-52-15;lt(x-19,ly,'M',17,'middle',800,'#333');lt(x+19,ly,'A',17,'middle',800,'#333');}
       else if(d==='BZ')o+=`<g id="lay_BZg"><circle id="lay_BZ" cx="${x}" cy="${y}" r="18" fill="#fff" stroke="#333" stroke-width="2.5"/><circle cx="${x}" cy="${y}" r="7" fill="#555"/></g>`;
       else o+=`<circle id="lay_${d}" cx="${x}" cy="${y}" r="18" fill="#fff" stroke="#333" stroke-width="2.5"/><path d="M${x-12} ${y-12}L${x+12} ${y+12}M${x+12} ${y-12}L${x-12} ${y+12}" stroke="#888" stroke-width="1.5"/>`;
       lt(lx,y,d,17,anc);o+=`</g>`;});
@@ -856,7 +856,7 @@ function renderLayout(){
   const bz=$('lay_BZ');if(bz){bz.setAttribute('fill',C.BZ?'#ffe3cf':'#fff');bz.setAttribute('stroke',C.BZ?'#e8590c':'#333');$('lay_BZg').classList.toggle('shake',!!C.BZ);}
   ['M1','M2'].forEach(m=>{const r=$('lay_'+m);if(r){r.classList.toggle('spin',!!C[m]);$('lay_'+m+'c').setAttribute('stroke',C[m]?'#e8590c':'#444');}});
   sim.devs.filter(isPB).forEach(p=>{const c=$('lay_'+p);if(c)c.setAttribute('r',S.pb[p]?15:18);});
-  const k=$('lay_ssk');if(k){const x=+k.getAttribute('x1'),y=+k.getAttribute('y1');k.setAttribute('x2',S.ss==='A'?x+11:x-11);k.setAttribute('y2',y-12);}
+  const k=$('lay_ssk');if(k){const x=+k.getAttribute('x1'),y=+k.getAttribute('y1');k.setAttribute('x2',S.ss==='A'?x+13:x-13);k.setAttribute('y2',y-14);}
   const w=$('lay_water');if(w){if(!w.dataset.y0)w.dataset.y0=w.getAttribute('y');w.setAttribute('y',S.water?+w.dataset.y0-34:+w.dataset.y0);w.setAttribute('height',S.water?47:13);}
   ['LS1','LS2'].forEach(l=>{const r=$('lay_'+l);if(r){r.setAttribute('fill',S.ls[l]?'#ffe3cf':'#fff');r.setAttribute('stroke',S.ls[l]?'#e8590c':'#333');}});
 }
