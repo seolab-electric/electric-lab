@@ -1,0 +1,987 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>전기기능사 실기 공개문제 시퀀스 시뮬레이터</title>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#f6f5f1;--panel:#fff;--ink:#1d1f23;--sub:#6b7078;--live:#e8590c;--ret:#1c7ed6;--dead:#b4b9c1}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:'Noto Sans KR',system-ui,sans-serif}
+header{padding:18px 24px 6px;display:flex;flex-wrap:wrap;align-items:center;gap:10px 18px}
+header h1{margin:0;font-size:19px;font-weight:800;letter-spacing:-.3px}
+#tabs{display:flex;flex-wrap:wrap;gap:5px}
+#tabs button{padding:5px 11px;font-size:13px;border-radius:999px}
+.wrap{padding:6px 24px 32px;max-width:1500px;margin:0 auto}
+.controls{position:sticky;top:0;z-index:5;display:flex;flex-wrap:wrap;gap:8px;background:var(--panel);border:1px solid #e3e1da;border-radius:14px;padding:10px;box-shadow:0 2px 8px rgba(0,0,0,.04)}
+.grp{display:flex;flex-direction:column;gap:6px;padding:3px 10px;border-right:1px solid #eee}
+.grp:last-child{border-right:none}
+.grp label.t{font-size:11px;color:var(--sub);font-weight:600}
+.row{display:flex;gap:6px;align-items:center}
+button{font:inherit;font-size:13px;font-weight:600;border:1px solid #d5d3cc;background:#fafaf8;border-radius:9px;padding:7px 12px;cursor:pointer;user-select:none;-webkit-user-select:none;touch-action:none;color:var(--ink)}
+button:hover{background:#f0efea}
+button.on{background:#1d1f23;color:#fff;border-color:#1d1f23}
+button.pb{width:50px;height:50px;border-radius:50%;padding:0;color:#fff;border:3px solid rgba(0,0,0,.15);box-shadow:0 3px 0 rgba(0,0,0,.25)}
+button.pb.pressed,button.pb:active{transform:translateY(2px);box-shadow:0 1px 0 rgba(0,0,0,.25)}
+.pb.g{background:#2f9e44}.pb.r{background:#e03131}
+button.warn{background:#fff4e6;border-color:#ffc078}
+button.warn.on{background:#e8590c;color:#fff;border-color:#e8590c}
+input[type=range]{width:110px}
+.top2{display:grid;grid-template-columns:1fr auto;gap:12px;margin-top:10px;align-items:start}
+.card{background:var(--panel);border:1px solid #e3e1da;border-radius:12px;padding:10px 16px}
+.guide{border-left:5px solid var(--live)}
+.guide h3{margin:0 0 4px;font-size:13px;color:var(--sub)}
+.guide ul{margin:0;padding-left:18px;font-size:14px;line-height:1.65}
+.guide b{color:var(--live)}
+#chain{margin-top:8px;padding-top:8px;border-top:1px dashed #e3e1da;font-size:13px;line-height:2;min-height:30px}
+#chain::before{content:'동작 순서 ▸ ';color:var(--sub);font-weight:600}
+.ev{display:inline-block;padding:1px 8px;border-radius:7px;background:#f1f3f5;white-space:nowrap}
+.ev.on{background:#fff0e6;color:#d9480f;font-weight:700}
+.ev.off{color:#868e96;text-decoration:line-through}
+.ev.u{background:#e7f5ff;color:#1864ab;font-weight:700}
+.ev i{font-style:normal;color:#868e96;font-weight:600;font-size:11px}
+.arr{color:#adb5bd;margin:0 3px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;max-width:360px;justify-content:flex-end}
+.chip{font-size:12px;font-weight:600;padding:4px 9px;border-radius:999px;background:#eceae4;color:#9a9ea6}
+.chip.on{background:#fff0e6;color:var(--live);box-shadow:inset 0 0 0 1px #ffb787}
+.info{margin-top:10px;background:#eef6ff;border:1px solid #cfe3fb;border-radius:10px;padding:8px 14px;font-size:13.5px;min-height:38px;line-height:1.5}
+.info b{color:#1c62b9}
+.views{display:grid;grid-template-columns:1fr;gap:12px;margin-top:12px}
+@media(min-width:1100px){.views.side{grid-template-columns:minmax(0,0.8fr) minmax(0,1.45fr)}}
+.board{background:var(--panel);border:1px solid #e3e1da;border-radius:14px;overflow-x:auto}
+.bhead{display:flex;justify-content:space-between;align-items:center;padding:10px 16px 0;font-size:13px;font-weight:800}
+.bhead span{font-weight:400;color:var(--sub);font-size:12px}
+svg{display:block;width:100%;height:auto}
+@media(max-width:700px){#svg{min-width:900px}}
+.legend{display:flex;gap:16px;font-size:12px;color:var(--sub);padding:10px 16px;border-top:1px solid #eee;flex-wrap:wrap}
+.legend i{display:inline-block;width:22px;height:3px;vertical-align:middle;margin-right:5px;border-radius:2px}
+.note{font-size:12px;color:var(--sub);margin-top:10px;line-height:1.6}
+.credit{margin-top:18px;padding-top:12px;border-top:1px solid #e3e1da;font-size:12.5px;color:var(--sub);line-height:1.7}
+.credit b{color:var(--ink);font-weight:800}
+/* 시퀀스 */
+.w{stroke:var(--dead);stroke-width:1.6;stroke-linecap:round;transition:stroke .15s}
+.w.live{stroke:var(--live);stroke-width:2.5}
+.w.ret{stroke:var(--ret);stroke-width:2.1}
+.pe{fill:none;stroke:#d7dbe0;stroke-width:1.2}
+.link{stroke:#666;stroke-width:1.2;stroke-dasharray:3 3}
+.term{fill:#fff;stroke:#444;stroke-width:1.2}
+.dot{fill:#333}
+.mv{transition:transform .16s ease}
+.bar{stroke:#333;stroke-width:2.4;stroke-linecap:round}
+.lsbar{fill:#fff;stroke:#333;stroke-width:1.6}
+.mv.live .bar{stroke:var(--live)}.mv.live .lsbar{stroke:var(--live);fill:#fff0e6}
+.mk{stroke:#333;stroke-width:1.6;fill:none;stroke-linecap:round}
+.mkf{fill:#333}
+.mv.live .mk{stroke:var(--live)}.mv.live .mkf{fill:var(--live)}
+.blade{stroke:#444;stroke-width:2.2;stroke-linecap:round;transition:all .12s}
+.blade.live{stroke:var(--live)}
+.lbl{font-size:13px;font-weight:700;fill:#333}
+.sm{font-size:10px;font-weight:600;fill:#555}
+.tiny{font-size:9px;fill:#777}
+.coil{fill:#fff;stroke:#333;stroke-width:1.5;transition:fill .15s}
+.coil.on{fill:#ffe3cf;stroke:var(--live)}
+.lamp{fill:#fff;stroke:#333;stroke-width:1.5;transition:fill .1s}
+.coiltx{font-size:13px;font-weight:800;fill:#222;pointer-events:none}
+.tprog{fill:none;stroke:var(--live);stroke-width:3.5}
+.ttx{font-size:10px;font-weight:700;fill:#e8590c}
+.el{fill:none;stroke:#9aa0a6;stroke-width:1.3}
+.el.live{stroke:var(--live)}
+.water{fill:#74c0fc;transition:all .4s}
+.hit{fill:transparent;cursor:pointer}
+.hit:hover{fill:rgba(232,89,12,.08)}
+.rotor{transform-box:fill-box;transform-origin:center}
+.spin{animation:spin .6s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.shake{animation:shake .12s linear infinite}
+@keyframes shake{0%{transform:translateX(-1.5px)}50%{transform:translateX(1.5px)}100%{transform:translateX(-1.5px)}}
+[data-dev]{cursor:pointer}
+[data-dev].hl{filter:drop-shadow(0 0 2px #339af0) drop-shadow(0 0 5px #74c0fc)}
+/* 배치도 */
+.cd{fill:none;stroke:#44484f;stroke-width:9;stroke-linecap:round;stroke-linejoin:round}
+.cdflow{fill:none;stroke:transparent;stroke-width:4;stroke-dasharray:10 14;stroke-linecap:round}
+.cdflow.live{stroke:#ff922b;animation:flow .7s linear infinite}
+@keyframes flow{to{stroke-dashoffset:-24}}
+.pdr{fill:#fff;stroke:#333;stroke-width:2.2;transition:fill .15s}
+.pdr.on{fill:#ffe3cf;stroke:var(--live);stroke-width:3}
+.pdr.trip{fill:#ffc9c9;stroke:#e03131;stroke-width:3}
+.ebox{fill:#fff;stroke:#333;stroke-width:2.2}
+</style>
+</head>
+<body>
+<header>
+  <h1 id="ptitle">공개문제</h1>
+  <div id="tabs"></div>
+</header>
+<div class="wrap">
+  <div class="controls" id="controls"></div>
+  <div class="top2">
+    <div class="card guide"><h3>이렇게 동작해요 (전기기능사 실기 · 동작 사항 요약)</h3><ul id="guide"></ul><div id="chain"></div></div>
+    <div class="chips" id="chips"></div>
+  </div>
+  <div class="info" id="info"></div>
+  <div class="views side" id="views">
+    <div class="board"><div class="bhead">기구 배치도 <span>배관 + 제어함 내부 (척도 NS)</span></div><svg id="lay" viewBox="0 0 1170 1060" xmlns="http://www.w3.org/2000/svg"></svg></div>
+    <div class="board"><div class="bhead">시퀀스 회로도 <span>주회로 + 제어회로</span></div><svg id="svg" xmlns="http://www.w3.org/2000/svg"></svg>
+      <div class="legend"><span><i style="background:var(--live)"></i>전압 인가</span><span><i style="background:var(--ret)"></i>귀로(다른 상)</span><span><i style="background:var(--dead)"></i>무전압</span><span>a접점: 떨어져 있다 → 붙음 · b접점: 붙어 있다 → 떨어짐</span><span><i style="background:#ff922b"></i>배치도: 신호가 흐르는 배관</span></div>
+    </div>
+  </div>
+  <p class="note">※ 학습용으로 한국산업인력공단 공개문제를 다시 그린 자료입니다. 실제 채점은 문제지 시퀀스 회로도를 기준으로 합니다. 배치도는 제어함 내부가 보이도록 비율을 조정했습니다.</p>
+  <footer class="credit"><b>서랩</b> · 서쌤의 서랍 속 전기 연구실<br>제작 서종환 · © 2026 서종환. 무단 복제·배포 금지</footer>
+</div>
+<script>
+/* ================= 시퀀스 시뮬레이터 공통 엔진 =================
+   회로도 좌표(PDF 130dpi 기준)를 받아 배선 연결을 자동 계산하고,
+   접점 상태에 따라 전압 전달·코일 여자·타이머·플리커를 시뮬레이션한다. */
+
+/* ---------- 회로 정의 도우미 ---------- */
+function makeKit(){
+  const els=[], wires=[], juncs=[], deco=[];
+  const k={els,wires,juncs,deco,
+    V:(x,y1,y2)=>wires.push([x,Math.min(y1,y2),x,Math.max(y1,y2)]),
+    H:(y,x1,x2)=>wires.push([Math.min(x1,x2),y,Math.max(x1,x2),y]),
+    J:(x,y)=>juncs.push([x,y]),
+    A:(d,x,y1,m,o={})=>els.push(Object.assign({t:'c',k:'a',d,x,y1,y2:y1+28,m},o)),
+    B:(d,x,y1,m,o={})=>els.push(Object.assign({t:'c',k:'b',d,x,y1,y2:y1+28,m},o)),
+    HB:(d,x1,y,m,o={})=>els.push(Object.assign({t:'hc',k:'b',d,x1,x2:x1+28,y,m},o)),
+    COIL:(d,x,y=659)=>els.push({t:'coil',d,x,y}),
+    LAMP:(d,x,y=659)=>els.push({t:'lamp',d,x,y}),
+    BZ:(d,x,y=659)=>els.push({t:'bz',d,x,y}),
+    FLS:(x,y=659)=>els.push({t:'fls',d:'FLS',x,y}),
+  };
+  return k;
+}
+
+/* 주회로(모든 문제 공통) */
+function mainCircuit(k,top,bot){
+  const {V,H}=k;
+  [126,161,197].forEach(x=>{V(x,230,268);});
+  [126,161,197].forEach(x=>k.els.push({t:'msw',d:'MCCB',x,y1:268,y2:298}));
+  [126,161,197].forEach(x=>V(x,298,505));
+  H(474,126,302);V(302,474,505);H(457,161,338);V(338,457,505);H(439,197,373);V(373,439,505);
+  [126,161,197].forEach(x=>k.els.push({t:'msw',d:'MC1',x,y1:505,y2:533}));
+  [302,338,373].forEach(x=>k.els.push({t:'msw',d:'MC2',x,y1:505,y2:533}));
+  V(126,533,692);H(692,126,135);V(161,533,666);V(197,533,692);H(692,187,197);
+  V(302,533,692);H(692,302,312);V(338,533,666);V(373,533,692);H(692,364,373);
+  k.els.push({t:'motor',d:'M1',x:161,y:692,tp:[161,645]});
+  k.els.push({t:'motor',d:'M2',x:338,y:692,tp:[338,645]});
+  // 제어회로 전원 탭
+  H(324,126,302);k.els.push({t:'fuse',x1:302,x2:338,y:324});H(324,338,443);V(443,top,324);
+  H(350,197,302);k.els.push({t:'fuse',x1:302,x2:338,y:350,ret:true});H(350,338,443);V(443,350,bot);
+  k.J(126,324);k.J(197,350);k.J(126,474);k.J(161,457);k.J(197,439);
+}
+
+/* ---------- 연결(넷) 계산 ---------- */
+function compile(P){
+  const k=makeKit();
+  mainCircuit(k,P.top,P.bot);
+  P.seq(k);
+  const els=k.els;
+  // 요소 단자·점유 구간
+  els.forEach((e,i)=>{
+    e.i=i;
+    if(e.t==='c'||e.t==='msw'){e.ta=[e.x,e.y1];e.tb=[e.x,e.y2];e.vs=[e.x,e.y1,e.y2];}
+    else if(e.t==='hc'||e.t==='fuse'){e.ta=[e.x1,e.y];e.tb=[e.x2,e.y];e.hs=[e.y,e.x1,e.x2];}
+    else if(e.t==='motor'){e.ta=e.tp;}
+    else {e.ta=[e.x,e.y-18];e.tb=[e.x,e.y+18];e.vs=[e.x,e.y-18,e.y+18];}
+  });
+  // 배선을 요소 구간에서 끊기
+  const segs=[];
+  k.wires.forEach(([x1,y1,x2,y2])=>{
+    if(x1===x2){
+      const sp=els.filter(e=>e.vs&&e.vs[0]===x1&&e.vs[1]>=y1-0.5&&e.vs[2]<=y2+0.5).map(e=>[e.vs[1],e.vs[2]]).sort((a,b)=>a[0]-b[0]);
+      let cur=y1;sp.forEach(([a,b])=>{if(a>cur)segs.push([x1,cur,x1,a]);cur=Math.max(cur,b);});
+      if(y2>cur)segs.push([x1,cur,x1,y2]);
+    }else{
+      const sp=els.filter(e=>e.hs&&e.hs[0]===y1&&e.hs[1]>=x1-0.5&&e.hs[2]<=x2+0.5).map(e=>[e.hs[1],e.hs[2]]).sort((a,b)=>a[0]-b[0]);
+      let cur=x1;sp.forEach(([a,b])=>{if(a>cur)segs.push([cur,y1,a,y1]);cur=Math.max(cur,b);});
+      if(x2>cur)segs.push([cur,y1,x2,y1]);
+    }
+  });
+  // union-find
+  const par={};const key=p=>Math.round(p[0])+','+Math.round(p[1]);
+  const find=a=>{if(par[a]===undefined)par[a]=a;while(par[a]!==a){par[a]=par[par[a]];a=par[a];}return a;};
+  const uni=(a,b)=>{a=find(a);b=find(b);if(a!==b)par[a]=b;};
+  const inside=(s,p,strict)=>{const [x1,y1,x2,y2]=s;
+    if(x1===x2) return Math.abs(p[0]-x1)<0.6&&(strict?p[1]>y1+0.5&&p[1]<y2-0.5:p[1]>=y1-0.5&&p[1]<=y2+0.5);
+    return Math.abs(p[1]-y1)<0.6&&(strict?p[0]>x1+0.5&&p[0]<x2-0.5:p[0]>=x1-0.5&&p[0]<=x2+0.5);};
+  segs.forEach(s=>uni(key([s[0],s[1]]),key([s[2],s[3]])));
+  const ends=[];segs.forEach(s=>{ends.push([s[0],s[1]]);ends.push([s[2],s[3]]);});
+  els.forEach(e=>{if(e.ta)ends.push(e.ta);if(e.tb)ends.push(e.tb);});
+  ends.forEach(p=>segs.forEach(s=>{if(inside(s,p,true))uni(key(p),key([s[0],s[1]]));}));
+  k.juncs.forEach(p=>segs.forEach(s=>{if(inside(s,p,false))uni(key(p),key([s[0],s[1]]));}));
+  const net=p=>find(key(p));
+  segs.forEach(s=>s.n=net([s[0],s[1]]));
+  els.forEach(e=>{if(e.ta)e.na=net(e.ta);if(e.tb)e.nb=net(e.tb);});
+  // 접속점(점) 표시
+  const dots=[];const cand={};
+  segs.forEach(s=>{[[s[0],s[1]],[s[2],s[3]]].forEach(p=>{const kk=key(p);cand[kk]=(cand[kk]||0)+1;});});
+  k.juncs.forEach(p=>{const kk=key(p);if(!(kk in cand))cand[kk]=0;});
+  Object.keys(cand).forEach(kk=>{const p=kk.split(',').map(Number);let c=cand[kk];
+    segs.forEach(s=>{if(inside(s,p,true))c+=2;});
+    if(c>=3)dots.push(p);});
+  const srcNets=[[126,230],[161,230],[197,230]].map(net);
+  const fr=els.find(e=>e.t==='fuse'&&e.ret);
+  return {P,els,segs,dots,deco:k.deco,srcNets,retIn:fr.na,retNet:fr.nb};
+}
+
+/* ---------- 장치 분류 ---------- */
+const isTimer=d=>/^T\d?$/.test(d);
+const isPB=d=>/^PB\d$/.test(d);
+const isLS=d=>/^LS\d$/.test(d);
+const LAMPCOL={RL:'#ff6b6b',GL:'#51cf66',YL:'#ffd43b',WL:'#fff3bf'};
+const LAMPGLOW={RL:'#ff6b6b',GL:'#51cf66',YL:'#ffd43b',WL:'#ffe066'};
+function devInfo(d){
+  if(d==='EOCR')return'전자식 과전류 계전기 (12P) — 과부하 시 b접점 열림·a접점 닫힘 (클릭: 과부하 발생)';
+  if(d==='MCCB')return'배선용 차단기 — 주회로·제어회로 전원 투입 (클릭: ON/OFF)';
+  if(d==='F')return'퓨즈 — 제어회로 보호';
+  if(/^X\d?$/.test(d))return'릴레이 (8P) — 코일이 여자되면 a접점은 닫히고 b접점은 열림';
+  if(isTimer(d))return'타이머 (8P) — 순시 접점은 바로, 한시(▷) 접점은 설정시간 후 동작';
+  if(d==='FR')return'플리커 릴레이 (8P) — 여자 중 설정 간격으로 a·b접점이 번갈아 동작';
+  if(d==='FLS')return'플로트레스 스위치 (8P) — TB4의 전극 E1·E2·E3로 수위 감지 (클릭: 수위 변경)';
+  if(/^MC\d$/.test(d))return'전자접촉기 (12P) — 주접점으로 전동기 운전, 보조접점으로 램프·제어';
+  if(d==='PB0')return'푸시버튼 (적색, b접점) — 누르면 회로 차단(정지)';
+  if(isPB(d))return'푸시버튼 (녹색, a접점) — 누르는 동안 닫힘(기동)';
+  if(d==='SS')return'셀렉터 스위치 — A 자동 / M 수동 (클릭: 전환)';
+  if(d==='RL')return'램프 (적색)';if(d==='GL')return'램프 (녹색)';if(d==='YL')return'램프 (황색)';if(d==='WL')return'램프 (백색)';
+  if(d==='BZ')return'부저';
+  if(isLS(d))return'리밋스위치 — 단자대 TB4로 연결 (클릭: 감지/해제)';
+  if(d==='M1')return'전동기 M1 — MC1 주접점, 단자대 TB2';
+  if(d==='M2')return'전동기 M2 — MC2 주접점, 단자대 TB3';
+  if(d==='TB1')return'전원 단자대 (4P) L1·L2·L3·PE — 3상 3선식 220V';
+  if(d==='TB5'||d==='TB6')return'제어판 단자대 (10P+10P) — 제어판 밖으로 나가는 배선은 반드시 경유';
+  if(d==='CAP')return'홀마개';
+  return'';
+}
+
+/* ---------- 시뮬레이터 ---------- */
+function Sim(P){
+  const M=compile(P);
+  const devs=[...new Set(M.els.map(e=>e.d).filter(Boolean))];
+  const S={mccb:false,ss:'M',pb:{},ls:{},water:false,trip:false,
+    tSet:{},tAcc:{},fSet:P.fr||1.5,phase:false,phAcc:0};
+  devs.filter(isTimer).forEach(t=>{S.tSet[t]=(P.t&&P.t[t])||P.tdef||3;S.tAcc[t]=0;});
+  let C={},live=new Set(),retLive=false;
+  const timerDone=(d,coil)=>coil[d]&&S.tAcc[d]>=S.tSet[d];
+  function closed(e,coil){
+    if(e.t==='fuse')return !e.ret;
+    if(e.t==='msw')return e.d==='MCCB'?S.mccb:!!coil[e.d];
+    const d=e.d,m=e.m;let on;
+    if(m==='eocr')on=S.trip;
+    else if(m==='pb')on=!!S.pb[d];
+    else if(m==='ss')on=(e.k==='a')?S.ss==='A':S.ss==='M';
+    else if(m==='ls')on=!!S.ls[d];
+    else if(m==='fls')on=!!coil.FLS&&S.water;
+    else if(m==='flk')on=!!coil.FR&&S.phase;
+    else if(m==='timer')on=timerDone(d,coil);
+    else on=!!coil[d];
+    if(m==='ss')return on;
+    return e.k==='a'?on:!on;
+  }
+  function propagate(coil){
+    const adj={};const add=(a,b)=>{(adj[a]=adj[a]||[]).push(b);(adj[b]=adj[b]||[]).push(a);};
+    M.els.forEach(e=>{if((e.t==='c'||e.t==='hc'||e.t==='msw'||e.t==='fuse')&&closed(e,coil))add(e.na,e.nb);});
+    const L=new Set(M.srcNets),q=[...M.srcNets];
+    while(q.length){const n=q.pop();(adj[n]||[]).forEach(m=>{if(!L.has(m)){L.add(m);q.push(m);}});}
+    return L;
+  }
+  function solve(){
+    let coil=Object.assign({},C);
+    for(let it=0;it<25;it++){
+      const L=propagate(coil);const rl=L.has(M.retIn);
+      const nc={};
+      M.els.forEach(e=>{if(['coil','lamp','bz','fls'].includes(e.t)){const on=rl&&L.has(e.na);nc[e.d]=nc[e.d]||on;}
+        if(e.t==='motor')nc[e.d]=L.has(e.na);});
+      const same=Object.keys(nc).every(d=>!!nc[d]===!!coil[d]);
+      coil=nc;live=L;retLive=rl;
+      if(same)break;
+    }
+    C=coil;C.P=S.mccb;
+    Object.keys(S.tAcc).forEach(t=>{if(!C[t])S.tAcc[t]=0;});
+  }
+  return {M,S,devs,get C(){return C},get live(){return live},get retLive(){return retLive},solve,closed:e=>closed(e,C),timerDone:d=>timerDone(d,C)};
+}
+
+/* ================= 문제별 회로 데이터 =================
+   좌표: 공개문제 시퀀스 회로도(130dpi) 기준. A=a접점 B=b접점 (기구, x, 위단자y, 표시)
+   표시: pb 푸시버튼 / ss 셀렉터 / eocr / flk 플리커 / timer 한시 / fls 플로트레스 / ls 리밋스위치 */
+const PROBS={};
+const R=(k,top,right)=>{k.H(top,443,right);k.H(712,443,right);k.HB('EOCR',552,top,'eocr');k.V(514,top,712);k.COIL('EOCR',514);};
+const EOCR_A=(k)=>{ // EOCR a → YL·BZ 동시 (2~7번)
+  k.H(465,514,584);k.V(584,465,712);k.A('EOCR',584,504,'eocr');k.LAMP('YL',584);
+  k.H(571,584,655);k.V(655,571,712);k.BZ('BZ',655);};
+const EOCR_FR=(k)=>{ // EOCR a → FR → YL·BZ 교대 (1·9번)
+  k.H(430,514,584);k.V(584,430,712);k.A('EOCR',584,469,'eocr');k.COIL('FR',584);
+  k.H(536,584,725);k.V(655,536,712);k.V(725,536,712);k.A('FR',655,575,'flk');k.B('FR',725,575,'flk');k.LAMP('YL',655);k.BZ('BZ',725);};
+const LAMPS=(k,x1,x2,top)=>{k.V(x1,top,712);k.A('MC1',x1,top+38);k.LAMP('RL',x1);k.V(x2,top,712);k.A('MC2',x2,top+38);k.LAMP('GL',x2);};
+
+PROBS[1]={top:254,bot:712,t:{T:3},fr:0.7,
+ guide:['<b>자동</b>: SS를 A로 → 물탱크 수위 감지 → X 여자 → MC1 여자 → M1 회전·RL 점등',
+  '<b>수동</b>: SS를 M으로 → PB1 → T·MC1 여자(자기유지) → t초 후 MC2 여자 → M2 회전·GL 점등',
+  '<b>정지</b>: 수위 해제·PB0·SS 전환 &nbsp;/&nbsp; <b>과부하</b>: EOCR 동작 → FR 여자 → BZ·YL 교대'],
+ seq(k){const {V,H,J,A,B,COIL,FLS}=k;R(k,254,1359);EOCR_FR(k);
+  H(430,796,937);V(796,430,712);FLS(796);
+  V(937,254,712);A('SS',937,292,'ss');A('FLS',937,469,'fls');COIL('X',937);
+  V(1007,254,712);B('SS',1007,292,'ss');B('PB0',1007,362,'pb');A('PB1',1007,469,'pb');B('X',1007,575);COIL('T',1007);
+  H(430,1007,1078);V(1078,430,536);A('T',1078,469);
+  H(536,1007,1218);V(1148,254,712);J(1148,536);A('X',1148,292);COIL('MC1',1148);
+  V(1218,536,712);A('T',1218,575,'timer');COIL('MC2',1218);
+  LAMPS(k,1289,1359,254);},
+ layout:{tpl:'C',boxes:{PB:['PB1','PB0'],SS:['SS','CAP'],RG:['RL','GL'],YB:['YL','BZ']},tbs:{L:'TB3',B:'TB4',R:'TB2'}},
+ panel:[[['F',164],['EOCR',212],['MCCB',274],['X',333],['FR',378]],[['T',178],['FLS',237],['MC1',303],['MC2',362]]]};
+
+PROBS[2]={top:254,bot:712,t:{T:3},fr:1.5,
+ guide:['<b>자동</b>(SS A → 수위 감지) 또는 <b>수동</b>(SS M → PB1): X·T 여자',
+  't초 후 FR·MC1 여자 → FR 간격으로 MC1(M1·RL)과 MC2(M2·GL) 교대 운전',
+  '<b>정지</b>: 수위 해제·PB0·SS 전환 &nbsp;/&nbsp; <b>과부하</b>: BZ 울림·YL 점등'],
+ seq(k){const {V,H,A,B,COIL,FLS}=k;R(k,254,1359);EOCR_A(k);
+  H(430,725,866);V(725,430,712);FLS(725);
+  V(866,254,712);A('SS',866,292,'ss');A('FLS',866,469,'fls');COIL('X',866);H(606,866,937);
+  V(937,254,536);B('SS',937,292,'ss');B('PB0',937,362,'pb');A('PB1',937,469,'pb');H(430,937,1007);V(1007,430,536);A('X',1007,469);H(536,866,1007);
+  V(937,606,712);COIL('T',937);
+  V(1078,254,712);A('X',1078,292);A('T',1078,362,'timer');COIL('FR',1078);H(536,1078,1218);
+  V(1148,536,712);B('FR',1148,575,'flk');COIL('MC1',1148);
+  V(1218,536,712);A('FR',1218,575,'flk');COIL('MC2',1218);
+  LAMPS(k,1289,1359,254);},
+ layout:{tpl:'A',boxes:{TL:['YL','BZ'],J1:['GL','RL'],J2:['SS','CAP'],BL:['PB0','PB1']},tbs:{L:'TB3',B:'TB4',R:'TB2'}},
+ panel:[[['EOCR',175],['MCCB',237],['F',285],['X',326],['FR',370]],[['MC1',186],['MC2',245],['T',300],['FLS',352]]]};
+
+PROBS[3]={top:254,bot:712,t:{T:3},fr:1.5,
+ guide:['<b>자동</b>: SS를 A로 → 수위 감지 → FR·MC1 여자 → FR 간격으로 MC1·MC2 교대',
+  '<b>수동</b>: SS를 M으로 → PB1 → T 여자(자기유지) → t초 후 X·FR·MC1 여자 → MC1·MC2 교대',
+  '<b>정지</b>: 수위 해제·PB0·SS 전환 &nbsp;/&nbsp; <b>과부하</b>: BZ 울림·YL 점등'],
+ seq(k){const {V,H,A,B,COIL,FLS}=k;R(k,254,1289);EOCR_A(k);
+  V(725,536,712);B('FR',725,575,'flk');COIL('MC1',725);H(536,725,796);
+  V(796,254,712);A('X',796,292);H(465,796,866);A('FR',796,575,'flk');COIL('MC2',796);
+  V(866,254,712);A('SS',866,292,'ss');H(359,866,937);A('FLS',866,398,'fls');COIL('FR',866);
+  V(937,359,712);FLS(937);
+  V(1078,254,712);B('SS',1078,292,'ss');B('PB0',1078,362,'pb');H(430,1078,1148);A('PB1',1078,469,'pb');COIL('T',1078);H(536,1078,1148);
+  V(1148,430,712);A('T',1148,469);A('T',1148,575,'timer');COIL('X',1148);
+  LAMPS(k,1218,1289,254);},
+ layout:{tpl:'A',boxes:{TL:['PB0','PB1'],J1:['YL','BZ'],J2:['RL','GL'],BL:['SS','CAP']},side:{TL:'R'},tbs:{L:'TB2',B:'TB3',R:'TB4'}},
+ panel:[[['MCCB',178],['EOCR',234],['F',281],['X',326],['FR',370]],[['T',178],['FLS',237],['MC1',302],['MC2',362]]]};
+
+PROBS[4]={top:254,bot:712,t:{T:1.5},fr:3,
+ guide:['<b>조건</b>: 타이머 T 설정시간 &lt; 플리커 FR 간격 (슬라이더로 바꿔 보세요)',
+  '<b>자동</b>(SS A → 수위 감지) 또는 <b>수동</b>(SS M → PB1): X·FR 여자',
+  '① M1·RL → ② M2·GL (T 시작) → t초 후 ③ 모두 정지 → ① 반복 &nbsp;/&nbsp; <b>과부하</b>: BZ·YL'],
+ seq(k){const {V,H,J,A,B,COIL,FLS}=k;R(k,254,1359);EOCR_A(k);
+  H(430,725,866);V(725,430,712);FLS(725);
+  V(866,254,712);A('SS',866,292,'ss');A('FLS',866,469,'fls');COIL('FR',866);
+  V(937,254,712);B('SS',937,292,'ss');B('PB0',937,362,'pb');A('PB1',937,469,'pb');COIL('X',937);
+  H(430,937,1007);V(1007,430,536);A('X',1007,469);H(536,866,1007);J(937,536);
+  V(1078,254,712);A('X',1078,292);H(430,1078,1148);B('FR',1078,469,'flk');COIL('MC1',1078);
+  V(1148,430,712);A('FR',1148,469,'flk');H(536,1148,1218);B('T',1148,575,'timer');COIL('MC2',1148);
+  V(1218,536,712);COIL('T',1218);
+  LAMPS(k,1289,1359,254);},
+ layout:{tpl:'B',boxes:{TL:['YL','BZ'],J1:['RL','GL'],J2:['SS','CAP'],BR:['PB0','PB1']},tbs:{L:'TB2',B:'TB3',R:'TB4'}},
+ panel:[[['MCCB',178],['EOCR',241],['FR',296],['X',340],['F',386]],[['FLS',178],['MC1',240],['MC2',301],['T',363]]]};
+
+PROBS[5]={top:218,bot:712,t:{T:6},fr:1,
+ guide:['<b>자동</b>(SS A → 수위 감지) 또는 <b>수동</b>(SS M → PB1): T·X·FR 여자',
+  'FR 간격으로 MC1(M1·RL)·MC2(M2·GL) 교대 → t초 후 FR 소자, MC1·MC2 동시 운전',
+  '<b>정지</b>: 수위 해제·PB0·SS 전환 &nbsp;/&nbsp; <b>과부하</b>: BZ 울림·YL 점등'],
+ seq(k){const {V,H,J,A,B,COIL,FLS}=k;R(k,218,1359);EOCR_A(k);
+  V(725,218,712);A('SS',725,257,'ss');FLS(725);H(395,725,866);
+  V(866,395,712);A('FLS',866,433,'fls');COIL('X',866);H(606,866,937);V(937,606,712);COIL('T',937);
+  V(937,218,500);B('SS',937,257,'ss');B('PB0',937,327,'pb');A('PB1',937,433,'pb');H(395,937,1007);
+  V(1007,395,712);A('X',1007,433);B('T',1007,539,'timer');COIL('FR',1007);
+  H(500,866,1218);J(1007,500);
+  V(1078,500,712);B('FR',1078,539,'flk');COIL('MC1',1078);
+  V(1148,500,712);A('FR',1148,539,'flk');COIL('MC2',1148);H(606,1148,1218);V(1218,500,606);A('T',1218,539,'timer');
+  LAMPS(k,1289,1359,218);},
+ layout:{tpl:'B',boxes:{TL:['RL','GL'],J1:['SS','CAP'],J2:['PB0','PB1'],BR:['YL','BZ']},tbs:{L:'TB3',B:'TB4',R:'TB2'}},
+ panel:[[['EOCR',175],['F',222],['MCCB',273],['FR',330],['X',376]],[['MC1',193],['MC2',253],['FLS',307],['T',359]]]};
+
+PROBS[6]={top:254,bot:712,t:{T:4},fr:1.5,
+ guide:['<b>자동</b>: SS를 A로 → 수위 감지 → X·MC1·MC2 여자 → M1·M2 동시 운전, RL·GL 점등',
+  '<b>수동</b>: SS를 M으로 → PB1 → T·MC1·MC2 여자 → t초 후 MC2 소자·FR 여자 → MC1·MC2 교대',
+  '<b>정지</b>: 수위 해제·PB0·SS 전환 &nbsp;/&nbsp; <b>과부하</b>: BZ 울림·YL 점등'],
+ seq(k){const {V,H,A,B,COIL,LAMP,FLS}=k;k.H(254,443,1078);k.H(712,443,1359);k.HB('EOCR',552,254,'eocr');k.V(514,254,712);k.COIL('EOCR',514);EOCR_A(k);
+  V(725,254,712);A('SS',725,292,'ss');FLS(725);H(430,725,866);V(866,430,712);A('FLS',866,469,'fls');COIL('X',866);
+  V(937,254,712);B('SS',937,292,'ss');B('PB0',937,362,'pb');H(430,937,1007);A('PB1',937,469,'pb');V(1007,430,536);A('T',1007,469);B('X',937,575);COIL('T',937);H(536,937,1078);
+  V(1078,254,712);A('X',1078,292);A('T',1078,575,'timer');COIL('FR',1078);H(430,1078,1359);
+  V(1148,430,712);B('FR',1148,469,'flk');COIL('MC1',1148);H(606,1148,1218);V(1218,606,712);LAMP('RL',1218);
+  V(1289,430,536);B('T',1289,469,'timer');H(536,1289,1359);
+  V(1359,430,712);A('FR',1359,469,'flk');COIL('MC2',1359);H(606,1289,1359);V(1289,606,712);LAMP('GL',1289);},
+ layout:{tpl:'A',boxes:{TL:['YL','BZ'],J1:['RL','GL'],J2:['SS','CAP'],BL:['PB1','PB0']},tbs:{L:'TB3',B:'TB4',R:'TB2'}},
+ panel:[[['EOCR',175],['MCCB',237],['F',285],['X',326],['FR',370]],[['FLS',178],['T',237],['MC1',302],['MC2',362]]]};
+
+PROBS[7]={top:254,bot:712,t:{T:1.5},fr:3,
+ guide:['<b>조건</b>: 타이머 T 설정시간 &lt; 플리커 FR 간격 (슬라이더로 바꿔 보세요)',
+  '<b>자동</b>(SS A → 수위 감지) 또는 <b>수동</b>(SS M → PB1): X·FR·T·MC1 여자 → M1·RL',
+  't초 후 MC1 → MC2 전환(M2·GL) → FR 전환 시 모두 정지 → 반복 &nbsp;/&nbsp; <b>과부하</b>: BZ·YL'],
+ seq(k){const {V,H,J,A,B,COIL,FLS}=k;R(k,254,1359);EOCR_A(k);
+  H(430,725,866);V(725,430,712);FLS(725);
+  V(866,254,712);A('SS',866,292,'ss');A('FLS',866,469,'fls');COIL('FR',866);
+  V(937,254,712);B('SS',937,292,'ss');B('PB0',937,362,'pb');A('PB1',937,469,'pb');COIL('X',937);
+  H(430,937,1007);V(1007,430,536);A('X',1007,469);H(536,866,1007);J(937,536);
+  V(1078,254,712);A('X',1078,292);B('FR',1078,469,'flk');COIL('T',1078);H(536,1078,1218);
+  V(1148,536,712);B('T',1148,575,'timer');COIL('MC1',1148);
+  V(1218,536,712);A('T',1218,575,'timer');COIL('MC2',1218);
+  LAMPS(k,1289,1359,254);},
+ layout:{tpl:'A',boxes:{TL:['YL','BZ'],J1:['RL','GL'],J2:['SS','CAP'],BL:['PB0','PB1']},tbs:{L:'TB2',B:'TB4',R:'TB3'}},
+ panel:[[['MCCB',178],['F',229],['EOCR',278],['FR',330],['X',376]],[['FLS',178],['T',237],['MC1',302],['MC2',362]]]};
+
+PROBS[8]={top:254,bot:712,t:{T:4},fr:0.7,
+ guide:['<b>자동</b>: SS를 A로 → 수위 감지 → FR·X·MC1·MC2 여자 → M1·M2 운전, RL·GL 점등, YL은 FR 간격으로 점멸',
+  '<b>수동</b>: SS를 M으로 → PB1 → T·MC1·MC2 여자 → t초 후 MC1·MC2 소자(정지)',
+  '<b>정지</b>: 수위 해제·PB0·SS 전환 &nbsp;/&nbsp; <b>과부하</b>: BZ 울림'],
+ seq(k){const {V,H,A,B,COIL,LAMP,BZ,FLS}=k;R(k,254,1359);
+  H(536,514,584);V(584,536,712);A('EOCR',584,575,'eocr');BZ('BZ',584);
+  H(430,655,796);V(655,430,712);FLS(655);
+  V(796,254,712);A('SS',796,292,'ss');A('FLS',796,469,'fls');COIL('X',796);H(536,796,937);
+  V(866,536,712);COIL('FR',866);V(937,536,712);B('FR',937,575,'flk');LAMP('YL',937);
+  V(1007,254,712);B('SS',1007,292,'ss');B('PB0',1007,362,'pb');H(430,1007,1078);A('PB1',1007,469,'pb');V(1078,430,536);A('T',1078,469);B('X',1007,575);COIL('T',1007);H(536,1007,1148);
+  V(1148,254,536);A('X',1148,292);H(430,1148,1218);V(1218,430,712);B('T',1218,469,'timer');H(606,1148,1218);V(1148,606,712);COIL('MC1',1148);COIL('MC2',1218);
+  LAMPS(k,1289,1359,254);},
+ layout:{tpl:'D',boxes:{FL:['PB0','PB1'],JM:['SS','CAP'],RT:['GL','RL'],LR:['YL','BZ']},tbs:{L:'TB2',B:'TB3',R:'TB4'}},
+ panel:[[['F',163],['MCCB',215],['EOCR',277],['X',333],['FR',377]],[['MC1',186],['MC2',245],['T',300],['FLS',352]]]};
+
+PROBS[9]={top:254,bot:712,t:{T:3},fr:0.7,
+ guide:['<b>자동</b>: SS를 A로 → 수위 감지 → MC1 여자 → M1 회전·RL 점등',
+  '<b>수동</b>: SS를 M으로 → PB1 → X·T·MC1 여자(X 자기유지) → t초 후 MC2 여자 → M2 회전·GL 점등',
+  '<b>정지</b>: 수위 해제·PB0·SS 전환 &nbsp;/&nbsp; <b>과부하</b>: FR 여자 → BZ·YL 교대'],
+ seq(k){const {V,H,A,B,COIL,FLS}=k;R(k,254,1359);EOCR_FR(k);
+  V(796,254,536);A('X',796,292);H(536,796,866);
+  V(866,254,712);A('SS',866,292,'ss');H(430,866,937);V(937,430,712);FLS(937);A('FLS',866,469,'fls');COIL('MC1',866);
+  V(1078,254,712);B('SS',1078,292,'ss');B('PB0',1078,362,'pb');H(430,1078,1148);A('PB1',1078,469,'pb');V(1148,430,536);A('X',1148,469);H(536,1078,1148);
+  H(606,1078,1148);V(1148,606,712);COIL('X',1078);COIL('T',1148);
+  V(1218,254,712);A('T',1218,292,'timer');COIL('MC2',1218);
+  LAMPS(k,1289,1359,254);},
+ layout:{tpl:'D',boxes:{FL:['SS','CAP'],JM:['RL','GL'],RT:['YL','BZ'],LR:['PB0','PB1']},side:{FL:'L',JM:'L',LR:'R'},tbs:{L:'TB3',B:'TB4',R:'TB2'}},
+ panel:[[['MCCB',178],['EOCR',234],['F',281],['FR',326],['X',370]],[['T',178],['MC1',240],['MC2',300],['FLS',363]]]};
+
+PROBS[10]={top:254,bot:712,t:{T1:3,T2:3},
+ guide:['<b>PB1</b> → X1 여자·WL 점등 → <b>LS1 감지</b> → T1 여자 → t1초 후 MC1 여자(M1·RL), WL 소등',
+  '<b>PB2</b> → X2 여자·WL 점등 → <b>LS2 감지</b> → T2 여자 → t2초 후 MC2 여자(M2·GL), WL 소등',
+  'LS 해제 → 해당 T·MC 소자, WL 재점등 &nbsp;/&nbsp; <b>PB0</b>: 전체 정지 &nbsp;/&nbsp; <b>과부하</b>: YL 점등'],
+ seq(k){const {V,H,A,B,COIL,LAMP}=k;
+  H(254,443,1324);H(712,443,1324);k.HB('EOCR',552,254,'eocr');k.HB('PB0',622,254,'pb');V(514,254,712);COIL('EOCR',514);
+  H(536,514,584);V(584,536,712);A('EOCR',584,575,'eocr');LAMP('YL',584);
+  V(690,254,712);A('PB1',690,292,'pb');V(760,254,359);A('X1',760,292);H(359,690,760);H(536,690,831);COIL('X1',690);
+  V(760,536,712);A('LS1',760,575,'ls');COIL('T1',760);V(831,536,712);A('T1',831,575,'timer');COIL('MC1',831);
+  V(901,254,712);A('PB2',901,292,'pb');V(972,254,359);A('X2',972,292);H(359,901,972);H(536,901,1042);COIL('X2',901);
+  V(972,536,712);A('LS2',972,575,'ls');COIL('T2',972);V(1042,536,712);A('T2',1042,575,'timer');COIL('MC2',1042);
+  V(1113,254,712);A('X1',1113,292);B('MC1',1113,362);H(430,1113,1183);LAMP('WL',1113);
+  V(1183,254,430);A('X2',1183,292);B('MC2',1183,362);
+  V(1254,254,712);A('MC1',1254,292);LAMP('RL',1254);V(1324,254,712);A('MC2',1324,292);LAMP('GL',1324);},
+ layout:{tpl:'A',boxes:{TL:['PB0','PB1'],J1:['WL','YL'],J2:['GL','RL'],BL:['PB2','CAP']},side:{TL:'R',BL:'L'},tbs:{L:'TB3',B:'TB4',R:'TB2'}},
+ panel:[[['MCCB',178],['EOCR',241],['X2',296],['X1',340],['F',386]],[['T1',178],['T2',237],['MC1',302],['MC2',362]]]};
+
+/* ===== 11~18번 (리밋스위치 문제) ===== */
+const RLS=(k,right)=>{k.H(254,443,right);k.H(712,443,right);k.HB('EOCR',552,254,'eocr');k.HB('PB0',622,254,'pb');k.V(514,254,712);k.COIL('EOCR',514);
+  k.H(536,514,584);k.V(584,536,712);k.A('EOCR',584,575,'eocr');k.LAMP('YL',584);};
+const TAIL='<b>PB0</b>: 전체 정지 &nbsp;/&nbsp; <b>과부하</b>: EOCR 동작 → 전동기 정지, YL 점등';
+
+PROBS[11]={top:254,bot:712,t:{T1:3,T2:3},
+ guide:['<b>PB1</b> → X1·T1 여자, WL 점등 → t1초 이상 누르고 있어야 T1으로 자기유지 (X2·T2는 소자)',
+  'X1 여자 중 <b>LS1 감지</b> → MC1(M1·RL), WL 소등 / LS1 해제 → MC1 소자, WL 점등. PB2·X2·T2·LS2·MC2(M2·GL)도 같은 방식',TAIL],
+ seq(k){const {V,H,A,B,COIL,LAMP}=k;RLS(k,1324);
+  V(690,254,712);A('PB1',690,292,'pb');V(760,254,359);A('T1',760,292,'timer');H(359,690,760);H(536,690,831);COIL('X1',690);
+  V(760,536,712);A('LS1',760,575,'ls');COIL('MC1',760);V(831,536,712);B('X2',831,575);COIL('T1',831);
+  V(901,254,712);A('PB2',901,292,'pb');V(972,254,359);A('T2',972,292,'timer');H(359,901,972);H(536,901,1042);COIL('X2',901);
+  V(972,536,712);A('LS2',972,575,'ls');COIL('MC2',972);V(1042,536,712);B('X1',1042,575);COIL('T2',1042);
+  V(1113,254,712);A('X1',1113,292);B('MC1',1113,362);H(430,1113,1183);LAMP('WL',1113);V(1183,254,430);A('X2',1183,292);B('MC2',1183,362);
+  V(1254,254,712);A('MC1',1254,292);LAMP('RL',1254);V(1324,254,712);A('MC2',1324,292);LAMP('GL',1324);},
+ layout:{tpl:'E',boxes:{FL:['PB2','CAP'],JM:['GL','RL'],RT:['WL','YL'],LL:['PB0','PB1']},tbs:{L:'TB2',B:'TB4',R:'TB3'}},
+ panel:[[['EOCR',175],['MCCB',233],['F',282],['X2',326],['X1',370]],[['MC1',186],['MC2',245],['T2',300],['T1',352]]]};
+
+PROBS[12]={top:254,bot:712,t:{T1:3,T2:3},
+ guide:['<b>PB1</b> → X1·T1 여자, WL 점등 → <b>LS1 감지</b>: MC1(M1·RL) 여자·T1 소자 / LS1 해제: T1 여자·MC1 소자',
+  'LS1 감지가 없으면 t1초 후 X2·MC2 여자(M2·GL). <b>PB2</b> → X2·MC2 → <b>LS2 감지</b> → T2(WL 점등) → t2초 후 X1·T1 여자',TAIL],
+ seq(k){const {V,H,A,B,COIL,LAMP}=k;RLS(k,1324);
+  V(690,254,712);A('PB1',690,292,'pb');V(760,254,359);A('X1',760,292);V(831,254,359);A('T2',831,292,'timer');H(359,690,831);COIL('X1',690);
+  H(536,690,831);V(760,536,712);A('LS1',760,575,'ls');COIL('MC1',760);V(831,536,712);B('MC1',831,575);COIL('T1',831);
+  V(901,254,712);A('PB2',901,292,'pb');V(972,254,359);A('X2',972,292);V(1042,254,359);A('T1',1042,292,'timer');H(359,901,1042);COIL('X2',901);
+  H(536,901,1042);V(1042,536,712);A('LS2',1042,575,'ls');COIL('T2',1042);H(606,901,972);V(972,606,712);COIL('MC2',972);
+  V(1113,254,712);A('T1',1113,292);H(359,1113,1183);V(1183,254,359);A('T2',1183,292);LAMP('WL',1113);
+  V(1254,254,712);A('MC1',1254,292);LAMP('RL',1254);V(1324,254,712);A('MC2',1324,292);LAMP('GL',1324);},
+ layout:{tpl:'B',boxes:{TL:['GL','RL'],J1:['PB2','CAP'],J2:['PB0','PB1'],BR:['WL','YL']},side:{TL:'L'},tbs:{L:'TB3',B:'TB4',R:'TB2'}},
+ panel:[[['F',163],['MCCB',215],['EOCR',278],['X1',333],['X2',378]],[['T2',178],['T1',237],['MC1',302],['MC2',362]]]};
+
+PROBS[13]={top:254,bot:712,t:{T1:3,T2:3},
+ guide:['<b>PB1</b>을 누르거나 <b>LS1</b>을 잠깐 감지했다 해제 → X1·T1 여자, WL 점등',
+  '<b>LS2 감지</b> → MC1(M1·RL)·T1 소자 / LS2 없으면 t1초 후 X2·T2·MC2(M2·GL) → t2초 후 X1·T1·T2 소자. <b>PB2</b> → X2·MC2(M2·GL)',TAIL],
+ seq(k){const {V,H,A,B,COIL,LAMP}=k;RLS(k,1324);
+  V(690,254,712);A('PB1',690,292,'pb');V(760,254,359);A('X1',760,292);V(831,254,359);A('LS1',831,292,'ls');H(359,690,831);
+  B('T2',690,433,'timer');COIL('X1',690);
+  H(536,690,831);V(760,536,712);A('LS2',760,575,'ls');COIL('MC1',760);V(831,536,712);B('MC1',831,575);COIL('T1',831);
+  V(901,254,712);A('PB2',901,292,'pb');V(972,254,359);A('X2',972,292);V(1042,254,359);A('T1',1042,292,'timer');H(359,901,1042);COIL('X2',901);
+  H(536,901,1042);V(1042,536,712);A('X1',1042,575);COIL('T2',1042);H(606,901,972);V(972,606,712);COIL('MC2',972);
+  V(1113,254,712);A('T1',1113,292);H(359,1113,1183);V(1183,254,359);A('T2',1183,292);LAMP('WL',1113);
+  V(1254,254,712);A('MC1',1254,292);LAMP('RL',1254);V(1324,254,712);A('MC2',1324,292);LAMP('GL',1324);},
+ layout:{tpl:'A',boxes:{TL:['WL','YL'],J1:['GL','RL'],J2:['PB2','CAP'],BL:['PB0','PB1']},tbs:{L:'TB2',B:'TB4',R:'TB3'}},
+ panel:[[['EOCR',175],['MCCB',233],['F',282],['X1',326],['X2',370]],[['T1',178],['MC1',240],['MC2',301],['T2',363]]]};
+
+PROBS[14]={top:254,bot:712,t:{T1:3,T2:3},
+ guide:['<b>LS1·LS2 모두 감지</b> + PB1 → T1·MC1(M1·RL), WL 소등 → t1초 후 또는 LS 하나라도 해제되면 정지',
+  '<b>LS1·LS2 중 하나 이상 감지</b> + PB2 → T2·MC2(M2·GL), WL 소등 → t2초 후 또는 LS 둘 다 해제되면 정지',TAIL],
+ seq(k){const {V,H,A,B,COIL,LAMP}=k;RLS(k,1254);
+  V(690,254,712);A('LS1',690,292,'ls');COIL('X1',690);V(760,254,712);A('LS2',760,292,'ls');COIL('X2',760);
+  V(831,254,712);A('PB1',831,292,'pb');V(901,254,359);A('T1',901,292);H(359,831,901);A('X1',831,398);A('X2',831,469);B('T1',831,539,'timer');COIL('MC1',831);
+  H(606,831,901);V(901,606,712);COIL('T1',901);
+  V(972,254,712);A('MC1',972,292);LAMP('RL',972);
+  V(1042,254,712);A('PB2',1042,292,'pb');V(1113,254,465);A('T2',1113,292);H(359,1042,1113);A('X1',1042,398);A('X2',1113,398);H(465,1042,1113);
+  B('T2',1042,539,'timer');COIL('MC2',1042);H(606,1042,1113);V(1113,606,712);COIL('T2',1113);
+  V(1183,254,712);A('MC2',1183,292);LAMP('GL',1183);
+  V(1254,254,712);B('MC1',1254,292);B('MC2',1254,362);LAMP('WL',1254);},
+ layout:{tpl:'A',boxes:{TL:['PB2','CAP'],J1:['PB0','PB1'],J2:['WL','YL'],BL:['GL','RL']},side:{BL:'L'},tbs:{L:'TB3',B:'TB4',R:'TB2'}},
+ panel:[[['F',163],['MCCB',215],['EOCR',278],['X2',333],['X1',378]],[['T2',178],['T1',237],['MC1',302],['MC2',362]]]};
+
+PROBS[15]={top:254,bot:712,t:{T1:3,T2:3},
+ guide:['<b>LS1·LS2 중 하나 이상 감지</b> + PB1 → T1·MC1(M1·RL), WL 소등 → t1초 후 정지 (운전 중 LS 해제는 영향 없음)',
+  '<b>LS1·LS2 모두 감지</b> + PB2 → T2·MC2(M2·GL), WL 소등 → t2초 후 정지 (운전 중 LS 해제는 영향 없음)',TAIL],
+ seq(k){const {V,H,A,B,COIL,LAMP}=k;RLS(k,1324);
+  V(690,254,712);A('LS1',690,292,'ls');COIL('X1',690);V(760,254,712);A('LS2',760,292,'ls');COIL('X2',760);
+  V(831,254,712);A('PB1',831,292,'pb');H(359,831,901);A('X1',831,398);V(901,359,465);A('X2',901,398);H(465,831,972);V(972,254,465);A('T1',972,292);
+  B('T1',831,539,'timer');COIL('MC1',831);H(606,831,901);V(901,606,712);COIL('T1',901);
+  V(1042,254,712);A('MC1',1042,292);LAMP('RL',1042);
+  V(1113,254,712);A('PB2',1113,292,'pb');A('X1',1113,362);A('X2',1113,433);H(500,1113,1183);V(1183,254,500);A('T2',1183,292);
+  B('T2',1113,539,'timer');COIL('MC2',1113);H(606,1113,1183);V(1183,606,712);COIL('T2',1183);
+  V(1254,254,712);A('MC2',1254,292);LAMP('GL',1254);
+  V(1324,254,712);B('MC1',1324,292);B('MC2',1324,362);LAMP('WL',1324);},
+ layout:{tpl:'E',boxes:{FL:['RL','GL'],JM:['WL','YL'],RT:['PB1','PB0'],LL:['PB2','CAP']},side:{LL:'L'},tbs:{L:'TB2',B:'TB3',R:'TB4'}},
+ panel:[[['MCCB',178],['EOCR',234],['F',281],['X2',326],['X1',370]],[['T2',178],['MC1',240],['MC2',301],['T1',363]]]};
+
+PROBS[16]={top:254,bot:712,t:{T1:3,T2:3},
+ guide:['<b>LS1 감지</b> → T1 여자(M2 동작 허가) → PB1을 누르거나 t1초 후 X1·MC1(M1·RL) 여자, 이후 LS1을 해제해도 유지',
+  'LS1 감지 중 <b>PB2</b> → X2·MC2(M2·GL) / <b>LS2 감지</b> → T2·X2·MC2 → t2초 후 MC2 소자·WL 점등 → LS2 해제 시 MC2 재여자',TAIL],
+ seq(k){const {V,H,A,B,COIL,LAMP}=k;RLS(k,1324);
+  V(690,254,712);A('LS1',690,292,'ls');COIL('T1',690);V(760,254,712);A('LS2',760,292,'ls');COIL('T2',760);
+  V(831,254,712);A('PB1',831,292,'pb');V(901,254,359);A('X1',901,292);V(972,254,359);A('T1',972,292,'timer');H(359,831,972);
+  COIL('MC1',831);H(606,831,901);V(901,606,712);COIL('X1',901);
+  V(1042,254,712);A('MC1',1042,292);LAMP('RL',1042);
+  V(1113,254,712);A('PB2',1113,292,'pb');V(1183,254,359);A('X2',1183,292);V(1254,254,359);A('T2',1254,292);H(359,1113,1254);
+  A('T1',1113,398);B('T2',1113,575,'timer');COIL('MC2',1113);H(536,1113,1254);V(1183,536,712);A('T2',1183,575,'timer');LAMP('WL',1183);V(1254,536,712);COIL('X2',1254);
+  V(1324,254,712);A('MC2',1324,292);LAMP('GL',1324);},
+ layout:{tpl:'D',boxes:{FL:['RL','GL'],JM:['WL','YL'],RT:['PB0','PB1'],LR:['PB2','CAP']},tbs:{L:'TB2',B:'TB4',R:'TB3'}},
+ panel:[[['MCCB',178],['EOCR',241],['X1',296],['X2',340],['F',386]],[['T2',178],['MC1',240],['MC2',301],['T1',363]]]};
+
+PROBS[17]={top:254,bot:712,t:{T1:3,T2:3},
+ guide:['<b>LS1·LS2 중 하나만 감지</b> + PB1 → T1·MC1(M1·RL) → LS가 둘 다 감지되거나 둘 다 해제되면 정지',
+  't1초 후 PB2 허가 → <b>PB2</b> → T2·MC2(M2·GL) → t2초 후 MC2 소자, WL 점등',TAIL],
+ seq(k){const {V,H,A,B,COIL,LAMP}=k;RLS(k,1254);
+  V(690,254,712);A('LS1',690,292,'ls');COIL('X1',690);V(760,254,712);A('LS2',760,292,'ls');COIL('X2',760);
+  V(831,254,712);A('PB1',831,292,'pb');H(359,831,901);V(901,254,536);A('T1',901,292);
+  A('X1',831,398);B('X2',831,469);B('X1',901,398);A('X2',901,469);H(536,831,901);COIL('MC1',831);H(606,831,901);V(901,606,712);COIL('T1',901);
+  V(972,254,712);A('MC1',972,292);LAMP('RL',972);
+  V(1042,254,712);A('PB2',1042,292,'pb');V(1113,254,359);A('T2',1113,292);H(359,1042,1113);A('T1',1042,398,'timer');
+  H(536,1042,1183);B('T2',1042,575,'timer');COIL('MC2',1042);V(1113,536,712);A('T2',1113,575,'timer');LAMP('WL',1113);V(1183,536,712);COIL('T2',1183);
+  V(1254,254,712);A('MC2',1254,292);LAMP('GL',1254);},
+ layout:{tpl:'B',boxes:{TL:['PB0','PB1'],J1:['WL','YL'],J2:['RL','GL'],BR:['PB2','CAP']},side:{BR:'L'},tbs:{L:'TB2',B:'TB4',R:'TB3'}},
+ panel:[[['MCCB',178],['F',229],['EOCR',278],['X1',329],['X2',376]],[['MC1',193],['MC2',253],['T1',307],['T2',359]]]};
+
+PROBS[18]={top:254,bot:712,t:{T1:3,T2:3},
+ guide:['<b>LS1 감지·LS2 해제</b> 상태에서 PB1 → T1·MC1(M1·RL) → t1초 후 WL 점등',
+  '<b>LS1 해제·LS2 감지</b> 상태에서 PB2 → T2·MC2(M2·GL) → t2초 후 WL 점등. 운전 중 LS가 바뀌어도 유지',TAIL],
+ seq(k){const {V,H,A,B,COIL,LAMP}=k;RLS(k,1324);
+  V(690,254,712);A('LS1',690,292,'ls');COIL('X1',690);V(760,254,712);A('LS2',760,292,'ls');COIL('X2',760);
+  V(831,254,712);A('PB1',831,292,'pb');A('X1',831,362);B('X2',831,433);H(500,831,901);V(901,254,500);A('T1',901,292);
+  COIL('MC1',831);H(606,831,901);V(901,606,712);COIL('T1',901);
+  V(972,254,712);A('MC1',972,292);LAMP('RL',972);
+  V(1042,254,712);A('PB2',1042,292,'pb');B('X1',1042,362);A('X2',1042,433);H(500,1042,1113);V(1113,254,500);A('T2',1113,292);
+  COIL('MC2',1042);H(606,1042,1113);V(1113,606,712);COIL('T2',1113);
+  V(1183,254,712);A('MC2',1183,292);LAMP('GL',1183);
+  V(1254,254,712);A('T1',1254,292,'timer');H(359,1254,1324);V(1324,254,359);A('T2',1324,292,'timer');LAMP('WL',1254);},
+ layout:{tpl:'D',boxes:{FL:['PB2','CAP'],JM:['RL','GL'],RT:['WL','YL'],LR:['PB0','PB1']},side:{LR:'R'},tbs:{L:'TB3',B:'TB4',R:'TB2'}},
+ panel:[[['MCCB',178],['EOCR',234],['F',281],['X1',326],['X2',370]],[['T2',178],['MC1',240],['MC2',301],['T1',363]]]};
+
+/* ================= 화면(시퀀스도·배치도·조작부) ================= */
+const $=id=>document.getElementById(id);
+const NS='http://www.w3.org/2000/svg';
+let SIM=null, CUR=null, hov=null, sel=null, chain=[], lastVis={}, tStart=0, manual=false;
+let ac=null,gain=null,soundOn=false;
+
+/* ---------- 시퀀스 회로도 ---------- */
+function drawSeq(sim){
+  const M=sim.M,P=M.P;let o='';
+  const T=(x,y,t,cls='lbl',a='start',extra='')=>{o+=`<text class="${cls}" x="${x}" y="${y}" text-anchor="${a}" dominant-baseline="central" ${extra}>${t}</text>`;};
+  // 장식: 단자대·라벨·EOCR 박스·접지선
+  o+=`<rect x="112" y="222" width="134" height="16" fill="#fff" stroke="#666"/>`;
+  [['L1',126],['L2',161],['L3',197],['PE',232]].forEach(([t,x])=>T(x,211,t,'lbl','middle'));
+  T(91,230,'TB1','lbl','middle');T(256,230,'3P3W AC 220V','lbl');
+  o+=`<polyline class="pe" points="232,238 232,421 408,421 408,705"/><polyline class="pe" points="232,421 232,705"/>`;
+  o+=`<g data-dev="MCCB">`;T(70,284,'MCCB','lbl','start');o+=`</g>`;
+  o+=`<line x1="126" y1="283" x2="197" y2="283" class="link"/>`;
+  o+=`<line x1="126" y1="519" x2="197" y2="519" class="link"/><line x1="302" y1="519" x2="373" y2="519" class="link"/>`;
+  o+=`<g data-dev="MC1">`;T(84,519,'MC1','lbl');o+=`</g><g data-dev="MC2">`;T(260,519,'MC2','lbl');o+=`</g>`;
+  T(285,312,'FUSE','sm','middle');
+  T(265,413,'녹-황','tiny');
+  // 배선
+  M.segs.forEach((s,i)=>{o+=`<line class="w" data-seg="${i}" x1="${s[0]}" y1="${s[1]}" x2="${s[2]}" y2="${s[3]}"/>`;});
+  o+=`<g data-dev="EOCR"><rect x="108" y="378" width="107" height="35" fill="rgba(255,255,255,.8)" stroke="#333" stroke-width="1.4"/>`;T(161,392,'EOCR','lbl','middle');o+=`<text id="eocrTrip" x="161" y="406" class="tiny" text-anchor="middle" fill="#e03131" font-weight="800"></text></g>`;
+  // TB2/TB3
+  o+=`<rect x="112" y="637" width="134" height="16" fill="#fff" stroke="#666"/><rect x="288" y="637" width="134" height="16" fill="#fff" stroke="#666"/>`;
+  [['U1',126],['V1',161],['W1',197],['PE',232],['U2',302],['V2',338],['W2',373],['PE',408]].forEach(([t,x])=>{T(x,626,t,'sm','middle');o+=`<circle class="term" cx="${x}" cy="645" r="3"/>`;});
+  [126,161,197,232].forEach(x=>{o+=`<circle class="term" cx="${x}" cy="230" r="3"/>`;});
+  T(91,646,'TB2','lbl','middle');T(268,646,'TB3','lbl','middle');
+  M.dots.forEach(p=>{o+=`<circle class="dot" cx="${p[0]}" cy="${p[1]}" r="2.8"/>`;});
+  // 요소
+  const ssA=M.els.find(e=>e.d==='SS'&&e.k==='a'),ssM=M.els.find(e=>e.d==='SS'&&e.k==='b');
+  M.els.forEach(e=>{
+    const d=e.d;
+    if(e.t==='c'){
+      const side=e.k==='a'?1:-1,mid=(e.y1+e.y2)/2;
+      let click='';if(e.m==='pb')click=`data-click="pb:${d}"`;else if(e.m==='ss')click='data-click="ss"';else if(e.m==='eocr')click='data-click="trip"';else if(e.m==='ls')click=`data-click="ls:${d}"`;else if(e.m==='fls')click='data-click="water"';
+      o+=`<g data-dev="${d}">`;
+      o+=`<g class="mv" id="mv${e.i}" style="transform:translateX(${e.x+side*(e.k==='a'?12:4.5)}px)">`;
+      if(e.m==='ls')o+=`<rect class="lsbar" x="-2.5" y="${e.y1-5}" width="5" height="${e.y2-e.y1+10}"/>`;
+      else o+=`<line class="bar" x1="0" y1="${e.y1-5}" x2="0" y2="${e.y2+5}"/>`;
+      o+=marker(e.m,mid,side)+`</g>`;
+      o+=`<circle class="term" cx="${e.x}" cy="${e.y1}" r="3.5"/><circle class="term" cx="${e.x}" cy="${e.y2}" r="3.5"/>`;
+      if(d==='SS'){ if(e.k==='b')T(e.x+12,mid,'SS'); T(e.x-14,e.y2+14,e.k==='a'?'A':'M','lbl','middle'); }
+      else T(e.x+(e.k==='a'?(e.m==='pb'?24:19):(e.m==='pb'?22:12)),mid,e.lbl||d);
+      if(click)o+=`<rect class="hit" ${click} x="${e.x-18}" y="${e.y1-8}" width="58" height="${e.y2-e.y1+16}" rx="5"/>`;
+      o+=`</g>`;
+    }else if(e.t==='hc'){
+      const cx=(e.x1+e.x2)/2;let click=e.m==='pb'?`data-click="pb:${d}"`:'data-click="trip"';
+      o+=`<g data-dev="${d}"><g class="mv" id="mv${e.i}" style="transform:translateY(${e.y+4.5}px)"><line class="bar" x1="${e.x1-5}" y1="0" x2="${e.x2+5}" y2="0"/>`;
+      if(e.m==='eocr')o+=`<line class="mk" x1="${cx-3.5}" y1="-1" x2="${cx+3.5}" y2="6"/><line class="mk" x1="${cx+3.5}" y1="-1" x2="${cx-3.5}" y2="6"/>`;
+      if(e.m==='pb')o+=`<line class="mk" x1="${cx}" y1="0" x2="${cx}" y2="-9"/>`;
+      o+=`</g><circle class="term" cx="${e.x1}" cy="${e.y}" r="3.5"/><circle class="term" cx="${e.x2}" cy="${e.y}" r="3.5"/>`;
+      T(cx,e.y-20,d,'lbl','middle');
+      o+=`<rect class="hit" ${click} x="${e.x1-10}" y="${e.y-30}" width="${e.x2-e.x1+20}" height="50" rx="5"/></g>`;
+    }else if(e.t==='msw'){
+      o+=`<g data-dev="${d}"><line class="blade" id="bl${e.i}" x1="${e.x}" y1="${e.y1}" x2="${e.x}" y2="${e.y2}"/><circle class="term" cx="${e.x}" cy="${e.y1}" r="3"/><circle class="term" cx="${e.x}" cy="${e.y2}" r="3"/>`;
+      if(d==='MCCB')o+=`<rect class="hit" data-click="mccb" x="${e.x-14}" y="${e.y1-6}" width="30" height="${e.y2-e.y1+12}"/>`;
+      o+=`</g>`;
+    }else if(e.t==='fuse'){
+      o+=`<rect x="${e.x1}" y="${e.y-6}" width="${e.x2-e.x1}" height="12" fill="#fff" stroke="#333" stroke-width="1.2"/><line x1="${e.x1+6}" y1="${e.y+4}" x2="${e.x2-6}" y2="${e.y-4}" stroke="#333" stroke-width="1.2"/>`;
+    }else if(e.t==='coil'){
+      o+=`<g data-dev="${d}"><circle class="coil" id="co${e.i}" cx="${e.x}" cy="${e.y}" r="18"/>`;
+      T(e.x,e.y,d,'coiltx','middle',`style="font-size:${d.length>3?9:d.length>2?11:13}px"`);
+      if(isTimer(d))o+=`<circle class="tprog" id="tp${e.i}" cx="${e.x}" cy="${e.y}" r="23" transform="rotate(-90 ${e.x} ${e.y})" stroke-dasharray="0 999"/><text class="ttx" id="tt${e.i}" x="${e.x}" y="${e.y+31}" text-anchor="middle"></text>`;
+      o+=`</g>`;
+    }else if(e.t==='lamp'){
+      o+=`<g data-dev="${d}"><circle class="lamp" id="co${e.i}" cx="${e.x}" cy="${e.y}" r="18"/>`;T(e.x,e.y,d,'coiltx','middle');o+=`</g>`;
+    }else if(e.t==='bz'){
+      o+=`<g data-dev="${d}" id="bzg${e.i}"><rect class="coil" id="co${e.i}" x="${e.x-18}" y="${e.y-17}" width="36" height="34"/><line x1="${e.x+18}" y1="${e.y-17}" x2="${e.x+24}" y2="${e.y+19}" stroke="#333" stroke-width="1.2"/>`;T(e.x,e.y,d,'coiltx','middle');o+=`</g>`;
+    }else if(e.t==='fls'){
+      const x=e.x,y=e.y;
+      o+=`<g data-dev="FLS" data-click="water">`;
+      o+=`<polyline class="el" points="${x+15},${y-9} ${x+88},${y-9} ${x+88},${y+3}"/><line class="el" x1="${x+80}" y1="${y+3}" x2="${x+96}" y2="${y+3}"/><line class="el" x1="${x+83}" y1="${y+7}" x2="${x+93}" y2="${y+7}"/><line class="el" x1="${x+86}" y1="${y+11}" x2="${x+90}" y2="${y+11}"/>`;
+      o+=`<polyline class="el ele" points="${x+15},${y-9} ${x+70},${y-9} ${x+70},${y+81}"/>`;
+      o+=`<polyline class="el ele" points="${x+18},${y} ${x+53},${y} ${x+53},${y+81}"/>`;
+      o+=`<polyline class="el ele" points="${x+14},${y+10} ${x+35},${y+10} ${x+35},${y+81}"/>`;
+      o+=`<circle class="dot" cx="${x+70}" cy="${y-9}" r="2.8"/>`;
+      o+=`<circle class="coil" id="co${e.i}" cx="${x}" cy="${y}" r="18"/>`;T(x,y,'FLS','coiltx','middle','style="font-size:11px"');
+      o+=`<rect x="${x+25}" y="${y+73}" width="56" height="16" fill="#fff" stroke="#666"/>`;
+      [35,53,70].forEach((dx,j)=>{o+=`<circle class="term" cx="${x+dx}" cy="${y+81}" r="3"/>`;T(x+dx,y+97,'E'+(j+1),'sm','middle');});
+      T(x+21,y+81,'TB4','lbl','end');
+      o+=`<rect x="${x+96}" y="${y+66}" width="78" height="44" rx="4" fill="#f1f6fb" stroke="#668" stroke-width="1.2"/><rect class="water" id="water" x="${x+98}" y="${y+100}" width="74" height="8" rx="2"/>`;
+      T(x+135,y+120,'물탱크(클릭)','tiny','middle');
+      o+=`<rect class="hit" x="${x-20}" y="${y-20}" width="200" height="150"/></g>`;
+    }else if(e.t==='motor'){
+      o+=`<g data-dev="${d}"><circle cx="${e.x}" cy="${e.y}" r="26" fill="#fff" stroke="#444" stroke-width="1.8" id="mo${e.i}"/><g class="rotor" id="ro${e.i}"><path d="M${e.x} ${e.y-21}L${e.x} ${e.y-13}M${e.x} ${e.y+13}L${e.x} ${e.y+21}M${e.x-21} ${e.y}L${e.x-13} ${e.y}M${e.x+13} ${e.y}L${e.x+21} ${e.y}" stroke="#bbb" stroke-width="2.6" stroke-linecap="round"/></g>`;T(e.x,e.y,d,'lbl','middle');o+=`</g>`;
+    }
+  });
+  if(ssA&&ssM)o+=`<line id="ssLink" class="link" x1="0" y1="${(ssA.y1+ssA.y2)/2}" x2="0" y2="${(ssA.y1+ssA.y2)/2}"/>`;
+  $('svg').setAttribute('viewBox',`58 ${P.top-56} 1352 ${Math.max(P.bot,712)+118-(P.top-56)}`);
+  $('svg').innerHTML=o;
+}
+function marker(m,mid,side){
+  if(m==='pb')return `<line class="mk" x1="0" y1="${mid}" x2="8" y2="${mid}"/>`;
+  if(m==='eocr'){const c=-side*4;return `<line class="mk" x1="${c-3}" y1="${mid-3}" x2="${c+3}" y2="${mid+3}"/><line class="mk" x1="${c+3}" y1="${mid-3}" x2="${c-3}" y2="${mid+3}"/>`;}
+  if(m==='flk')return `<polygon class="mkf" points="0,${mid-5} 5.5,${mid} 0,${mid+5} -5.5,${mid}"/>`;
+  if(m==='timer')return `<polyline class="mk" points="0,${mid-5} 5.5,${mid} 0,${mid+5}"/>`;
+  if(m==='ss')return `<line class="mk" x1="0" y1="${mid}" x2="${side*5}" y2="${mid+4}"/>`;
+  return '';
+}
+
+/* ---------- 기구 배치도 ---------- */
+const TPL={
+ A:{panel:[321,493,455,634],J:[540,360],ext:[160,300,690,845],
+  slots:{TL:[220,517,'L'],J1:[540,517,'L'],J2:[640,517,'L'],BL:[205,610,'R']},
+  tbs:{TB1:[388,321,'h'],L:[183,801,'v'],B:[405,822,'h'],R:[595,768,'v']},
+  conds:[[[[220,493],[220,362],[355,362],[355,493]],'①',[338,425],['TL']],[[[388,342],[388,493]],'③',[371,425],['TB1']],
+   [[[422,493],[422,362],[518,362]],'②',[405,425],['J1','J2']],[[[540,383],[540,493]],'①',[521,425],['J1']],
+   [[[562,362],[640,362],[640,493]],'②',[622,425],['J2']],[[[205,634],[205,768],[338,768],[338,634]],'①',[321,700],['BL']],
+   [[[372,634],[372,801],[205,801]],'②',[355,700],['L']],[[[405,634],[405,815]],'①',[388,700],['B']],[[[438,634],[438,768],[590,768]],'②',[421,700],['R']]]},
+ B:{panel:[321,493,455,634],J:[540,360],ext:[160,300,690,845],
+  slots:{TL:[220,517,'R'],J1:[540,517,'L'],J2:[640,517,'L'],BR:[573,610,'R']},
+  tbs:{TB1:[388,321,'h'],L:[183,768,'v'],B:[372,822,'h'],R:[595,801,'v']},
+  conds:[[[[220,493],[220,362],[355,362],[355,493]],'①',[338,425],['TL']],[[[388,342],[388,493]],'③',[371,425],['TB1']],
+   [[[422,493],[422,362],[518,362]],'②',[405,425],['J1','J2']],[[[540,383],[540,493]],'①',[521,425],['J1']],
+   [[[562,362],[640,362],[640,493]],'②',[622,425],['J2']],
+   [[[338,634],[338,768],[205,768]],'②',[321,700],['L']],[[[372,634],[372,815]],'①',[355,700],['B']],
+   [[[405,634],[405,801],[590,801]],'②',[388,700],['R']],[[[438,634],[438,768],[573,768],[573,634]],'①',[421,700],['BR']]]},
+ D:{panel:[338,493,472,634],J:[255,360],ext:[110,300,665,845],
+  slots:{FL:[153,517,'R'],JM:[255,517,'R'],RT:[573,517,'R'],LR:[590,610,'L']},
+  tbs:{TB1:[405,321,'h'],L:[200,768,'v'],B:[388,822,'h'],R:[612,801,'v']},
+  conds:[[[[153,493],[153,360],[233,360]],'②',[136,425],['FL']],[[[255,383],[255,493]],'①',[238,425],['JM']],
+   [[[277,360],[372,360],[372,493]],'②',[355,425],['FL','JM']],[[[405,342],[405,493]],'③',[388,425],['TB1']],
+   [[[438,493],[438,360],[573,360],[573,493]],'①',[421,425],['RT']],[[[455,634],[455,768],[590,768],[590,634]],'②',[438,700],['LR']],
+   [[[355,634],[355,768],[220,768]],'①',[338,700],['L']],[[[388,634],[388,815]],'②',[371,700],['B']],[[[422,634],[422,801],[605,801]],'①',[405,700],['R']]]},
+ E:{panel:[338,493,472,634],J:[255,360],ext:[110,300,665,845],
+  slots:{FL:[153,517,'R'],JM:[255,517,'R'],RT:[573,517,'R'],LL:[220,609,'R']},
+  tbs:{TB1:[405,321,'h'],L:[199,801,'v'],B:[421,823,'h'],R:[611,767,'v']},
+  conds:[[[[153,493],[153,360],[233,360]],'②',[136,425],['FL']],[[[255,383],[255,493]],'①',[238,425],['JM']],
+   [[[277,360],[372,360],[372,493]],'②',[355,425],['FL','JM']],[[[405,342],[405,493]],'③',[388,425],['TB1']],
+   [[[438,493],[438,360],[573,360],[573,493]],'①',[421,425],['RT']],
+   [[[354,634],[354,767],[220,767],[220,634]],'②',[337,700],['LL']],[[[388,634],[388,801],[205,801]],'①',[371,700],['L']],
+   [[[421,634],[421,815]],'②',[404,700],['B']],[[[456,634],[456,767],[605,767]],'①',[439,700],['R']]]},
+ C:{panel:[414,603,577,775],J:[310,438],ext:[150,370,800,1030],
+  slots:{PB:[187,632,'R'],SS:[310,632,'R'],RG:[701,632,'R'],YB:[269,745,'R']},
+  tbs:{TB1:[495,390,'h'],L:[243,980,'v'],B:[515,1005,'h'],R:[748,940,'v']},
+  conds:[[[[187,603],[187,438],[288,438]],'②',[167,520],['PB']],[[[310,460],[310,603]],'①',[332,520],['SS']],
+   [[[332,438],[455,438],[455,603]],'②',[433,520],['PB','SS']],[[[495,420],[495,603]],'③',[475,520],['TB1']],
+   [[[537,603],[537,438],[701,438],[701,603]],'①',[559,520],['RG']],[[[269,775],[269,940],[433,940],[433,775]],'②',[412,858],['YB']],
+   [[[474,775],[474,980],[255,980]],'①',[452,858],['L']],[[[515,775],[515,995]],'②',[495,858],['B']],[[[556,775],[556,940],[740,940]],'①',[578,858],['R']]]},
+};
+function pw(v,src,dst){ // piecewise linear
+  for(let i=0;i<src.length-1;i++){if(v<=src[i+1]||i===src.length-2){return dst[i]+(v-src[i])*(dst[i+1]-dst[i])/(src[i+1]-src[i]);}}
+}
+const PX0=340,PW=440;
+function drawLayout(sim){
+  const P=sim.M.P,L=P.layout,tp=TPL[L.tpl];
+  const [px1,py1,px2,py2]=tp.panel,[ex1,ey1,ex2,ey2]=tp.ext;
+  const X=v=>pw(v,[ex1,px1,px2,ex2],[60,PX0,PX0+PW,1110]),Y=v=>pw(v,[ey1,py1,py2,ey2],[40,240,760,950]);
+  let o='';
+  const lt=(x,y,t,size=18,a='middle',w=700,fill='#333')=>{o+=`<text x="${x}" y="${y}" font-size="${size}" font-weight="${w}" fill="${fill}" text-anchor="${a}" dominant-baseline="central" pointer-events="none">${t}</text>`;};
+  const slotPos={};Object.entries(tp.slots).forEach(([k,v])=>slotPos[k]=[X(v[0]),Y(v[1])]);
+  const tbPos={};Object.entries(tp.tbs).forEach(([k,v])=>tbPos[k]=[X(v[0]),Y(v[1])]);
+  const J=[X(tp.J[0]),Y(tp.J[1])];
+  // 배관
+  tp.conds.forEach(([pts,num,lp,to],ci)=>{
+    let q=pts.map(p=>[X(p[0]),Y(p[1])]);
+    const targets=to.map(t=>slotPos[t]||tbPos[t]).filter(Boolean).concat([J]);
+    [0,q.length-1].forEach(ix=>{const p=q[ix],nb=q[ix===0?1:q.length-2];
+      let best=null,bd=60;targets.forEach(t=>{const dd=Math.hypot(t[0]-p[0],t[1]-p[1]);if(dd<bd){bd=dd;best=t;}});
+      if(best){if(Math.abs(nb[0]-p[0])<1)p[1]=best[1];else p[0]=best[0];}});
+    const d=q.map(p=>p.map(v=>v.toFixed(1)).join(',')).join(' ');
+    o+=`<polyline class="cd" points="${d}"/><polyline class="cdflow" data-cdf="${ci}" points="${d}"/>`;
+    const lx=X(lp[0]),ly=Y(lp[1]);o+=`<circle cx="${lx}" cy="${ly}" r="13" fill="#fff" stroke="#555" stroke-width="1.5"/>`;lt(lx,ly,num,15,'middle',700,'#444');
+  });
+  o+=`<circle cx="${J[0]}" cy="${J[1]}" r="26" fill="#fff" stroke="#222" stroke-width="3"/>`;lt(J[0],J[1],'J',24,'middle',800);
+  // 박스
+  Object.entries(L.boxes).forEach(([slot,items])=>{
+    const [cx,cy]=slotPos[slot],side=(L.side&&L.side[slot])||tp.slots[slot][2];
+    o+=`<rect class="ebox" x="${cx-36}" y="${cy-52}" width="72" height="104" rx="6"/>`;
+    items.forEach((d,j)=>{const y=cy-24+j*48,x=cx,lx=side==='L'?cx-46:cx+46,anc=side==='L'?'end':'start';
+      if(d==='CAP'){o+=`<circle cx="${x}" cy="${y}" r="12" fill="#222"/>`;lt(lx,y,'CAP',15,anc,600,'#666');return;}
+      o+=`<g data-dev="${d}" ${isPB(d)?`data-click="pb:${d}"`:d==='SS'?'data-click="ss"':''}>`;
+      if(isPB(d))o+=`<circle id="lay_${d}" cx="${x}" cy="${y}" r="18" fill="${d==='PB0'?'#e03131':'#2f9e44'}" stroke="${d==='PB0'?'#8a1c1c':'#1b5e20'}" stroke-width="3"/>`;
+      else if(d==='SS'){o+=`<circle cx="${x}" cy="${y}" r="18" fill="#f1f3f5" stroke="#333" stroke-width="2.5"/><line id="lay_ssk" x1="${x}" y1="${y}" x2="${x}" y2="${y-15}" stroke="#222" stroke-width="5" stroke-linecap="round"/>`;lt(x-13,y-29,'M',12,'middle',800,'#666');lt(x+13,y-29,'A',12,'middle',800,'#666');}
+      else if(d==='BZ')o+=`<g id="lay_BZg"><circle id="lay_BZ" cx="${x}" cy="${y}" r="18" fill="#fff" stroke="#333" stroke-width="2.5"/><circle cx="${x}" cy="${y}" r="7" fill="#555"/></g>`;
+      else o+=`<circle id="lay_${d}" cx="${x}" cy="${y}" r="18" fill="#fff" stroke="#333" stroke-width="2.5"/><path d="M${x-12} ${y-12}L${x+12} ${y+12}M${x+12} ${y-12}L${x-12} ${y+12}" stroke="#888" stroke-width="1.5"/>`;
+      lt(lx,y,d,17,anc);o+=`</g>`;});
+  });
+  // 단자대
+  Object.entries(tp.tbs).forEach(([k,v])=>{
+    const [x,y]=tbPos[k],name=k==='TB1'?'TB1':L.tbs[k];const h=v[2]==='h';
+    const dev=name==='TB1'?'TB1':name==='TB2'?'M1':name==='TB3'?'M2':(P.hasFLS?'FLS':'TB4');
+    o+=`<g data-dev="${dev}">`;
+    o+=h?`<rect class="ebox" x="${x-22}" y="${y-9}" width="44" height="18" rx="2"/>`:`<rect class="ebox" x="${x-9}" y="${y-22}" width="18" height="44" rx="2"/>`;
+    if(k==='TB1'){lt(x+30,y,'TB1',16,'start');}
+    else if(name==='TB2'||name==='TB3'){
+      const m=name==='TB2'?'M1':'M2';const mx=k==='L'?x-48:k==='R'?x+48:x,my=k==='B'?y+44:y;
+      if(h)lt(x-30,y,name,15,'end');else lt(x,y-36,name,15);
+      o+=`<circle id="lay_${m}c" cx="${mx}" cy="${my}" r="24" fill="#fff" stroke="#444" stroke-width="2.5"/><g class="rotor" id="lay_${m}"><path d="M${mx} ${my-20}L${mx} ${my-12}M${mx} ${my+12}L${mx} ${my+20}M${mx-20} ${my}L${mx-12} ${my}M${mx+12} ${my}L${mx+20} ${my}" stroke="#aaa" stroke-width="3"/></g>`;lt(mx,my,m,14);
+    }else{
+      lt(h?x-32:x,h?y:y-36,'TB4',15,h?'end':'middle');
+      const bx=k==='L'?x-118:k==='B'?x-50:x+30,by=k==='B'?y+16:y-30;
+      if(P.hasFLS){o+=`<g data-click="water"><rect x="${bx}" y="${by}" width="100" height="56" rx="5" fill="#f1f6fb" stroke="#668" stroke-width="2"/><rect id="lay_water" x="${bx+3}" y="${by+40}" width="94" height="13" rx="3" fill="#74c0fc"/>`;
+        [25,50,75].forEach((dx,i)=>{o+=`<line x1="${bx+dx}" y1="${by+4}" x2="${bx+dx}" y2="${by+28+i*7}" stroke="#555" stroke-width="2"/>`;});lt(bx+50,by+68,'물탱크 (클릭)',12,'middle',600,'#557');o+=`</g>`;}
+    }
+    o+=`</g>`;
+    if(name==='TB4'&&!P.hasFLS){ // 리밋스위치
+      ['LS1','LS2'].forEach((ls,i)=>{const bx=k==='B'?x-77+i*82:x-36,by=k==='B'?y+18:y+32+i*42;
+        o+=`<g data-dev="${ls}" data-click="ls:${ls}"><rect id="lay_${ls}" x="${bx}" y="${by}" width="72" height="34" rx="6" fill="#fff" stroke="#333" stroke-width="2"/>`;lt(bx+36,by+17,ls,15);o+=`</g>`;});
+    }
+  });
+  // 제어함
+  o+=`<rect x="${PX0}" y="240" width="${PW}" height="520" fill="#fbfaf6" stroke="#222" stroke-width="4"/>`;lt(PX0+12,256,'제어함 (400×420)',13,'start',600,'#777');
+  const PX=c=>PX0+(c-126)*PW/297;
+  const size=d=>/^(MCCB|EOCR|MC\d)$/.test(d)?[70,90]:d==='F'?[32,70]:[56,86];
+  const pdev=(d,cx,cy)=>{const [w,h]=size(d);const x1=cx-w/2,y1=cy-h/2;
+    const click=d==='MCCB'?'data-click="mccb"':d==='EOCR'?'data-click="trip"':'';
+    o+=`<g data-dev="${d}" ${click}><rect class="pdr" id="pd_${d}" x="${x1}" y="${y1}" width="${w}" height="${h}" rx="3"/>`;
+    const pins=/^(MC\d|EOCR)$/.test(d)?'12P':/^(X\d?|T\d?|FR|FLS)$/.test(d)?'8P':'';
+    lt(cx,cy-(pins?8:0),d,d.length>3?15:18);if(pins)lt(cx,cy+14,pins,12,'middle',600,'#888');
+    o+=`<text id="pst_${d}" x="${cx}" y="${y1+h-10}" font-size="12" font-weight="800" text-anchor="middle" fill="#e8590c" pointer-events="none"></text>`;
+    if(isTimer(d))o+=`<rect id="ptb_${d}" x="${x1+4}" y="${y1+h-6}" width="0" height="4" fill="#e8590c"/>`;
+    o+=`</g>`;};
+  o+=`<g data-dev="TB5"><rect class="pdr" x="${PX(181)}" y="291" width="${PX(367)-PX(181)}" height="34" rx="2"/>`;lt(PX0+PW/2,308,'TB5 (10P+10P)',15);o+=`</g>`;
+  o+=`<g data-dev="TB6"><rect class="pdr" x="${PX(181)}" y="675" width="${PX(367)-PX(181)}" height="34" rx="2"/>`;lt(PX0+PW/2,692,'TB6 (10P+10P)',15);o+=`</g>`;
+  P.panel[0].forEach(([d,c])=>pdev(d,PX(c),411));P.panel[1].forEach(([d,c])=>pdev(d,PX(c),572));
+  $('lay').innerHTML=o;
+}
+
+/* ---------- 상태 그리기 ---------- */
+function render(){
+  const sim=SIM,M=sim.M,C=sim.C,S=sim.S,live=sim.live;
+  M.segs.forEach((s,i)=>{const el=document.querySelector(`[data-seg="${i}"]`);if(!el)return;
+    const isRet=s.n===M.retNet;el.setAttribute('class','w'+(isRet?(sim.retLive?' ret':''):(live.has(s.n)?' live':'')));});
+  M.els.forEach(e=>{
+    if(e.t==='c'||e.t==='hc'){const cl=sim.closed(e),el=$('mv'+e.i);
+      if(e.t==='hc')el.style.transform=`translateY(${e.y+(cl?4.5:12)}px)`;
+      else{const side=e.k==='a'?1:-1;el.style.transform=`translateX(${e.x+side*(cl?4.5:12)}px)`;}
+      el.classList.toggle('live',cl&&live.has(e.na));}
+    else if(e.t==='msw'){const cl=sim.closed(e),el=$('bl'+e.i);el.setAttribute('x2',cl?e.x:e.x+11);el.setAttribute('y2',cl?e.y2:e.y2-4);el.classList.toggle('live',live.has(e.na));}
+    else if(e.t==='coil'||e.t==='bz'||e.t==='fls'){$('co'+e.i).classList.toggle('on',!!C[e.d]);
+      if(e.t==='bz')$('bzg'+e.i).classList.toggle('shake',!!C[e.d]);
+      if(isTimer(e.d)&&e.t==='coil'){const r=C[e.d]?Math.min(1,S.tAcc[e.d]/S.tSet[e.d]):0;$('tp'+e.i).setAttribute('stroke-dasharray',`${r*2*Math.PI*23} 999`);$('tt'+e.i).textContent=C[e.d]?`${Math.min(S.tAcc[e.d],S.tSet[e.d]).toFixed(1)}/${S.tSet[e.d]}s`:'';}}
+    else if(e.t==='lamp'){const c=$('co'+e.i),on=!!C[e.d];c.style.fill=on?LAMPCOL[e.d]:'#fff';c.style.filter=on?`drop-shadow(0 0 8px ${LAMPGLOW[e.d]})`:'none';}
+    else if(e.t==='motor'){$('ro'+e.i).classList.toggle('spin',!!C[e.d]);$('mo'+e.i).style.stroke=C[e.d]?'var(--live)':'#444';}
+  });
+  document.querySelectorAll('#svg .ele').forEach(el=>el.classList.toggle('live',!!C.FLS));
+  const sl=$('ssLink');if(sl){const a=M.els.find(e=>e.d==='SS'&&e.k==='a'),m=M.els.find(e=>e.d==='SS'&&e.k==='b');
+    const ax=a.x+(S.ss==='A'?4.5:12),mx=m.x-(S.ss==='M'?4.5:12);sl.setAttribute('x1',ax);sl.setAttribute('x2',mx);}
+  const w=$('water');
+  if(w){if(!w.dataset.y0)w.dataset.y0=w.getAttribute('y');w.setAttribute('y',S.water?+w.dataset.y0-30:+w.dataset.y0);w.setAttribute('height',S.water?38:8);}
+  $('eocrTrip').textContent=S.trip?'TRIP':'';
+  renderLayout();renderUI();
+}
+function devLive(d){ // 장치 단자에 전압이 있는가
+  const sim=SIM;return sim.M.els.some(e=>e.d===d&&((e.na&&e.na!==sim.M.retNet&&sim.live.has(e.na))||(e.nb&&e.nb!==sim.M.retNet&&sim.live.has(e.nb))));
+}
+function renderLayout(){
+  const sim=SIM,C=sim.C,S=sim.S,P=sim.M.P,L=P.layout,tp=TPL[L.tpl];
+  const slotDevs=k=>L.boxes[k]||[];
+  const tbDev=k=>{const n=L.tbs[k];return n==='TB2'?'M1':n==='TB3'?'M2':null;};
+  document.querySelectorAll('[data-cdf]').forEach(el=>{
+    const to=tp.conds[+el.dataset.cdf][3];let on=false;
+    to.forEach(t=>{if(t==='TB1')on=on||S.mccb||true;else if(slotDevs(t).length)on=on||slotDevs(t).some(d=>d!=='CAP'&&(devLive(d)||C[d]));
+      else if(tbDev(t))on=on||!!C[tbDev(t)];else if(L.tbs[t]==='TB4')on=on||(P.hasFLS?!!C.FLS:devLive('LS1')||devLive('LS2'));});
+    el.classList.toggle('live',on);});
+  const pon={F:S.mccb,EOCR:S.mccb,MCCB:S.mccb};
+  sim.devs.forEach(d=>{const r=$('pd_'+d);if(r&&!(d in pon))r.classList.toggle('on',!!C[d]);});
+  Object.entries(pon).forEach(([d,v])=>{const r=$('pd_'+d);if(r)r.classList.toggle('on',v);});
+  const pe=$('pd_EOCR');if(pe)pe.classList.toggle('trip',S.trip);
+  const st=(d,t)=>{const el=$('pst_'+d);if(el)el.textContent=t;};
+  st('EOCR',S.trip?'TRIP':'');st('MCCB',S.mccb?'ON':'OFF');st('FLS',C.FLS&&S.water?'감지':'');
+  sim.devs.filter(isTimer).forEach(t=>{const b=$('ptb_'+t);if(b)b.setAttribute('width',C[t]?54*Math.min(1,S.tAcc[t]/S.tSet[t]):0);});
+  ['RL','GL','YL','WL'].forEach(k=>{const c=$('lay_'+k);if(c){c.setAttribute('fill',C[k]?LAMPCOL[k]:'#fff');c.style.filter=C[k]?`drop-shadow(0 0 9px ${LAMPGLOW[k]})`:'none';}});
+  const bz=$('lay_BZ');if(bz){bz.setAttribute('fill',C.BZ?'#ffe3cf':'#fff');bz.setAttribute('stroke',C.BZ?'#e8590c':'#333');$('lay_BZg').classList.toggle('shake',!!C.BZ);}
+  ['M1','M2'].forEach(m=>{const r=$('lay_'+m);if(r){r.classList.toggle('spin',!!C[m]);$('lay_'+m+'c').setAttribute('stroke',C[m]?'#e8590c':'#444');}});
+  sim.devs.filter(isPB).forEach(p=>{const c=$('lay_'+p);if(c)c.setAttribute('r',S.pb[p]?15:18);});
+  const k=$('lay_ssk');if(k){const x=+k.getAttribute('x1'),y=+k.getAttribute('y1');k.setAttribute('x2',S.ss==='A'?x+11:x-11);k.setAttribute('y2',y-12);}
+  const w=$('lay_water');if(w){if(!w.dataset.y0)w.dataset.y0=w.getAttribute('y');w.setAttribute('y',S.water?+w.dataset.y0-34:+w.dataset.y0);w.setAttribute('height',S.water?47:13);}
+  ['LS1','LS2'].forEach(l=>{const r=$('lay_'+l);if(r){r.setAttribute('fill',S.ls[l]?'#ffe3cf':'#fff');r.setAttribute('stroke',S.ls[l]?'#e8590c':'#333');}});
+}
+
+/* ---------- 조작부·안내 ---------- */
+function buildControls(){
+  const sim=SIM,P=sim.M.P;let h='';
+  h+=`<div class="grp"><label class="t">전원</label><div class="row"><button id="bMccb">MCCB OFF</button></div></div>`;
+  if(sim.devs.includes('SS'))h+=`<div class="grp"><label class="t">셀렉터 스위치 SS</label><div class="row"><button id="bA">A 자동</button><button id="bM">M 수동</button></div></div>`;
+  const pbs=sim.devs.filter(isPB).sort((a,b)=>(a==='PB0')-(b==='PB0')||a.localeCompare(b));
+  h+=`<div class="grp"><label class="t">푸시버튼 (누르고 있기)</label><div class="row">${pbs.map(p=>`<button class="pb ${p==='PB0'?'r':'g'}" data-pbb="${p}">${p}</button>`).join('')}</div></div>`;
+  if(P.hasFLS)h+=`<div class="grp"><label class="t">플로트레스 FLS</label><div class="row"><button id="bWater">수위: 낮음</button></div></div>`;
+  const lss=sim.devs.filter(isLS);if(lss.length)h+=`<div class="grp"><label class="t">리밋스위치</label><div class="row">${lss.map(l=>`<button data-lsb="${l}">${l} 해제</button>`).join('')}</div></div>`;
+  h+=`<div class="grp"><label class="t">EOCR</label><div class="row"><button id="bTrip" class="warn">과부하 발생</button><button id="bReset">RESET</button></div></div>`;
+  sim.devs.filter(isTimer).forEach(t=>{h+=`<div class="grp"><label class="t">타이머 ${t} <span id="tv_${t}">${sim.S.tSet[t]}</span>초</label><div class="row"><input type="range" min="1" max="10" step="0.5" value="${sim.S.tSet[t]}" data-ts="${t}"></div></div>`;});
+  if(sim.devs.includes('FR'))h+=`<div class="grp"><label class="t">플리커 FR 간격 <span id="fVal">${sim.S.fSet.toFixed(1)}</span>초</label><div class="row"><input type="range" id="fSet" min="0.3" max="5" step="0.1" value="${sim.S.fSet}"></div></div>`;
+  h+=`<div class="grp"><label class="t">화면</label><div class="row"><button id="bView">나란히</button><button id="bSound">소리 끔</button></div></div>`;
+  $('controls').innerHTML=h;
+  $('bMccb').onclick=()=>act('mccb');
+  if($('bA')){$('bA').onclick=()=>setSS('A');$('bM').onclick=()=>setSS('M');}
+  document.querySelectorAll('[data-pbb]').forEach(b=>momentary(b,b.dataset.pbb));
+  if($('bWater'))$('bWater').onclick=()=>act('water');
+  document.querySelectorAll('[data-lsb]').forEach(b=>b.onclick=()=>act('ls:'+b.dataset.lsb));
+  $('bTrip').onclick=()=>act('trip');$('bReset').onclick=()=>{userEvt('EOCR RESET');sim.S.trip=false;update();};
+  document.querySelectorAll('[data-ts]').forEach(r=>r.oninput=()=>{sim.S.tSet[r.dataset.ts]=+r.value;$('tv_'+r.dataset.ts).textContent=r.value;update();});
+  if($('fSet'))$('fSet').oninput=e=>{sim.S.fSet=+e.target.value;$('fVal').textContent=sim.S.fSet.toFixed(1);};
+  $('bView').onclick=e=>{const v=$('views');v.classList.toggle('side');e.target.textContent=v.classList.contains('side')?'나란히':'위아래';};
+  $('bSound').onclick=e=>{soundOn=!soundOn;e.target.textContent=soundOn?'소리 켬':'소리 끔';e.target.classList.toggle('on',soundOn);
+    try{if(!ac){ac=new (window.AudioContext||window.webkitAudioContext)();const osc=ac.createOscillator();gain=ac.createGain();osc.type='square';osc.frequency.value=880;gain.gain.value=0;osc.connect(gain).connect(ac.destination);osc.start();}ac.resume();}catch(_){}};
+}
+function renderUI(){
+  const sim=SIM,S=sim.S,C=sim.C;
+  $('bMccb').textContent='MCCB '+(S.mccb?'ON':'OFF');$('bMccb').classList.toggle('on',S.mccb);
+  if($('bA')){$('bA').classList.toggle('on',S.ss==='A');$('bM').classList.toggle('on',S.ss==='M');}
+  if($('bWater')){$('bWater').textContent='수위: '+(S.water?'감지':'낮음');$('bWater').classList.toggle('on',S.water);}
+  document.querySelectorAll('[data-lsb]').forEach(b=>{const l=b.dataset.lsb;b.textContent=l+(S.ls[l]?' 감지':' 해제');b.classList.toggle('on',!!S.ls[l]);});
+  document.querySelectorAll('[data-pbb]').forEach(b=>b.classList.toggle('pressed',!!S.pb[b.dataset.pbb]));
+  $('bTrip').classList.toggle('on',S.trip);
+  const keys=sim.devs.filter(d=>!['MCCB','SS','EOCR','CAP'].includes(d)&&!isPB(d)&&!isLS(d));
+  $('chips').innerHTML=keys.map(k=>`<span class="chip ${C[k]?'on':''}">${k}</span>`).join('');
+  if(gain&&ac)gain.gain.setTargetAtTime(soundOn&&C.BZ?0.05:0,ac.currentTime,0.01);
+  renderInfo();
+}
+/* 동작 기록(연쇄) */
+function visKeys(){return SIM.devs.filter(d=>!['MCCB','SS','EOCR','CAP','F'].includes(d)&&!isPB(d)&&!isLS(d));}
+function word(d,on){if(/L$/.test(d)&&d.length===2)return on?'점등':'소등';if(/^M\d$/.test(d))return on?'회전':'정지';if(d==='BZ')return on?'울림':'정지';if(d==='FLS')return on?'전원 공급':'전원 차단';return on?'여자':'소자';}
+function userEvt(t){chain=[{t,u:1,s:0}];tStart=SIM._time||0;}
+function trackChanges(){
+  const C=SIM.C;visKeys().forEach(d=>{const v=!!C[d];if(lastVis[d]!==undefined&&lastVis[d]!==v){
+    chain.push({t:`${d} ${word(d,v)}`,on:v,s:(SIM._time||0)-tStart});if(chain.length>16)chain.splice(1,1);}lastVis[d]=v;});
+  $('chain').innerHTML=chain.length?chain.map((c,i)=>`${i?'<span class="arr">→</span>':''}<span class="ev ${c.u?'u':c.on?'on':'off'}">${c.s>=0.3&&!c.u?`<i>${c.s.toFixed(1)}s</i> `:''}${c.t}</span>`).join(''):'<span class="ev u">버튼을 눌러 보세요</span>';
+}
+function renderInfo(){
+  const d=hov||sel,el=$('info');
+  if(!d){el.innerHTML='두 도면의 기구에 마우스를 올리거나 클릭하면 <b>같은 기구</b>가 함께 표시됩니다.';return;}
+  const C=SIM.C,S=SIM.S;let st='';
+  if(d==='EOCR')st=S.trip?'트립(동작)':S.mccb?'전원 공급':'무전압';else if(d==='MCCB')st=S.mccb?'ON':'OFF';else if(isPB(d))st=S.pb[d]?'누름':'놓음';
+  else if(d==='SS')st=S.ss==='A'?'A (자동)':'M (수동)';else if(isLS(d))st=S.ls[d]?'감지':'해제';else if(/^TB|CAP|F$/.test(d))st='';
+  else st=word(d,!!C[d])+(C[d]?' 중':' 상태');
+  el.innerHTML=`<b>${d}</b> · ${devInfo(d)}${st?` &nbsp;|&nbsp; 현재: <b>${st}</b>`:''}`;
+}
+function setHL(){const d=hov||sel;document.querySelectorAll('[data-dev].hl').forEach(e=>e.classList.remove('hl'));
+  if(d)document.querySelectorAll(`[data-dev="${d}"]`).forEach(e=>e.classList.add('hl'));renderInfo();}
+
+/* ---------- 입력 ---------- */
+function setSS(v){ // 셀렉터 전환: 접점이 잠깐 모두 떨어졌다가 붙음
+  if(SIM.S.ss===v)return;userEvt('SS → '+v);SIM.S.ss='';SIM.solve();SIM.S.ss=v;update();
+}
+function act(a){
+  const S=SIM.S;
+  if(a==='mccb'){S.mccb=!S.mccb;userEvt('MCCB '+(S.mccb?'ON':'OFF'));}
+  else if(a==='ss'){setSS(S.ss==='A'?'M':'A');return;}
+  else if(a==='water'){S.water=!S.water;userEvt(S.water?'수위 감지':'수위 해제');}
+  else if(a==='trip'){S.trip=true;userEvt('과부하 발생');}
+  else if(a.startsWith('ls:')){const l=a.slice(3);S.ls[l]=!S.ls[l];userEvt(l+(S.ls[l]?' 감지':' 해제'));}
+  update();
+}
+function momentary(el,p){
+  let t0=0;const S=()=>SIM.S;
+  el.addEventListener('pointerdown',e=>{e.preventDefault();S().pb[p]=true;t0=Date.now();userEvt(p+' 누름');update();});
+  const up=()=>{if(!S().pb[p])return;setTimeout(()=>{S().pb[p]=false;update();},Math.max(0,220-(Date.now()-t0)));};
+  ['pointerup','pointerleave','pointercancel'].forEach(ev=>el.addEventListener(ev,up));
+}
+function bindSvg(){
+  document.querySelectorAll('svg [data-click]').forEach(el=>{const a=el.dataset.click;
+    if(a.startsWith('pb:'))momentary(el,a.slice(3));else el.addEventListener('click',()=>act(a));});
+  ['svg','lay'].forEach(id=>{const sv=$(id);
+    sv.onpointerover=e=>{const g=e.target.closest('[data-dev]');const d=g?g.dataset.dev:null;if(d!==hov){hov=d;setHL();}};
+    sv.onpointerleave=()=>{hov=null;setHL();};
+    sv.onclick=e=>{const g=e.target.closest('[data-dev]');sel=g?g.dataset.dev:null;setHL();};});
+}
+
+/* ---------- 루프 ---------- */
+function update(){SIM.solve();trackChanges();render();}
+function tick(dt){
+  const S=SIM.S,C=SIM.C;SIM._time=(SIM._time||0)+dt;
+  SIM.devs.filter(isTimer).forEach(t=>{if(C[t])S.tAcc[t]+=dt;else S.tAcc[t]=0;});
+  if(C.FR){S.phAcc+=dt;if(S.phAcc>=S.fSet){S.phAcc=0;S.phase=!S.phase;}}else{S.phAcc=0;S.phase=false;}
+  update();
+}
+let last=performance.now();
+setInterval(()=>{const now=performance.now(),dt=(now-last)/1000;last=now;if(SIM&&!manual)tick(Math.min(dt,0.2));},50);
+
+function load(no){
+  const P=PROBS[no];if(!P)return;CUR=no;
+  SIM=Sim(P);SIM.M.P.hasFLS=SIM.devs.includes('FLS');
+  chain=[];lastVis={};hov=sel=null;
+  document.querySelectorAll('#tabs button').forEach(b=>b.classList.toggle('on',+b.dataset.no===no));
+  $('ptitle').textContent=`공개문제 ${no}번`;
+  $('guide').innerHTML=P.guide.map(g=>`<li>${g}</li>`).join('');
+  drawSeq(SIM);drawLayout(SIM);buildControls();bindSvg();
+  SIM.solve();visKeys().forEach(d=>lastVis[d]=!!SIM.C[d]);trackChanges();render();
+  try{if(location.hash!=='#p'+no)history.replaceState(null,'','#p'+no);}catch(_){} // 미리보기 창 등 주소 변경이 막힌 곳에서는 생략
+}
+function init(){
+  $('tabs').innerHTML=Object.keys(PROBS).map(n=>`<button data-no="${n}">${n}번</button>`).join('');
+  document.querySelectorAll('#tabs button').forEach(b=>b.onclick=()=>load(+b.dataset.no));
+  const m=location.hash.match(/^#p(\d+)$/);load(m&&PROBS[+m[1]]?+m[1]:+Object.keys(PROBS)[0]);
+  window.addEventListener('hashchange',()=>{const m=location.hash.match(/^#p(\d+)$/);if(m&&PROBS[+m[1]]&&+m[1]!==CUR)load(+m[1]);});
+}
+/* 테스트용 */
+window.TEST={load,act,tick:(sec)=>{manual=true;for(let t=0;t<sec;t+=0.05)tick(0.05);},
+  press:(p,v)=>{SIM.S.pb[p]=v;update();},set:(k,v)=>{if(k==='ss')setSS(v);else{SIM.S[k]=v;update();}},get C(){return SIM.C},get S(){return SIM.S},manual:v=>manual=v};
+
+init();
+</script>
+</body>
+</html>
